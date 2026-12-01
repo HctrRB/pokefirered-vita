@@ -56,6 +56,24 @@ void * memset(void *, int, size_t);
 int strcmp(const char *, const char*);
 #endif // IDE support
 
+#if defined(PORT_EXTERNAL_ASSETS) && !defined(__ASSEMBLER__)
+#include "platform/port_assets.h"
+#undef INCBIN
+#undef INCBIN_U8
+#undef INCBIN_U16
+#undef INCBIN_U32
+#undef INCBIN_S8
+#undef INCBIN_S16
+#undef INCBIN_S32
+#define INCBIN(...) {0}
+#define INCBIN_U8   INCBIN
+#define INCBIN_U16  INCBIN
+#define INCBIN_U32  INCBIN
+#define INCBIN_S8   INCBIN
+#define INCBIN_S16  INCBIN
+#define INCBIN_S32  INCBIN
+#endif
+
 #define ARRAY_COUNT(array) (sizeof(array) / sizeof((array)[0]))
 
 // Alias of ARRAY_COUNT using GameFreak's name from AgbAssert calls.

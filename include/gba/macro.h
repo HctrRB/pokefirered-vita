@@ -103,10 +103,16 @@ extern void DmaSet(int dmaNum, const void * src, void * dest, u32 control);
     dmaRegs[5];                                                 \
 }
 
+#ifdef PORT_EXTERNAL_ASSETS
+#define DmaCopyLarge_ResolveSrc(src) ((const u8 *)Port_ResolveAssetPointer(src))
+#else
+#define DmaCopyLarge_ResolveSrc(src) ((const u8 *)(uintptr_t)(src))
+#endif
+
 #define DmaCopyLarge(dmaNum, src, dest, size, block, bit) \
 {                                                         \
-    const void *_src = src;                               \
-    void *_dest = dest;                                   \
+    const u8 *_src = DmaCopyLarge_ResolveSrc(src);        \
+    u8 *_dest = (u8 *)(uintptr_t)(dest);                  \
     u32 _size = size;                                     \
     while (1)                                             \
     {                                                     \

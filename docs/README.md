@@ -29,6 +29,7 @@ reference document for the subsystem you are changing. Contribution rules live i
 | [reference/SCENES_16_9.md](reference/SCENES_16_9.md) | 960×544 presentation vs 240×160 GBA framebuffer, 288-px widescreen, Group A 816×544 GBA scenes, and Help System / Quest Log stealth overlays |
 | [reference/ASSETS.md](reference/ASSETS.md) | Upstream decompilation data (`fetch_assets.sh` + `tools/assets/manifest.txt`), linked `INCBIN` model, Kanto voxel binaries, HGSS followers, and UI atlas (`ui_atlas.bin`) |
 | [reference/RUNTIME_FILES.md](reference/RUNTIME_FILES.md) | VPK paths (`app0:`) and memory card files (`ux0:data/FRVITA/`) read and written at runtime, including atomic save flushing |
+| [reference/WEB_BUILDER.md](reference/WEB_BUILDER.md) | Externalized game data (`PORT_EXTERNAL_ASSETS`), `fireredvita.pak`, clean `FireRedVita-WebPayload.zip`, Pyodide browser builder (`web/`), and GitHub Pages workflow |
 
 ## Rules for documentation
 

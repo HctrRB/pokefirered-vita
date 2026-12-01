@@ -1,0 +1,17 @@
+# Explicit allowlist for release_audit.py.
+# Any entry here must document a verifiable, non-copyright technical reason why a
+# short coincidental byte match or tracked build file is permitted.
+
+[policy]
+window_bytes = 24
+rom_tolerance_bytes = 256
+max_own_texels = 0
+forbidden_extensions = [".gba", ".agb", ".pak", ".vpk", ".sav", ".pyc", ".pyo"]
+web_payload_dirs = ["payload/", "python/", "licenses/"]
+
+# Standard GBA/Emerald non-ROM constants allowed if they appear as literal runs
+# in compiled binaries or precompiled programs:
+[allow]
+# Paths in EmeraldVita-WebPayload.zip that may carry non-zero matches up to rom_tolerance_bytes
+# (already subject to rom_tolerance_bytes globally, listed here only if an exact justified exception > tolerance arises):
+binary_paths = []

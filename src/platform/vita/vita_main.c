@@ -37,6 +37,12 @@
 #include "vita_platform.h"
 #include "vita_perf.h"
 #include "vita_reset.h"
+#ifdef PORT_EXTERNAL_ASSETS
+#include "vita_data.h"
+#include "vita_bundles.h"
+#include "vita_map_loader.h"
+#include "vita_assets.h"
+#endif
 #include "3ds_platform.h"
 #include "platform/vita_daynight.h"
 #include "platform/ui.h"
@@ -714,6 +720,13 @@ static void MainThread_Boot(void)
     VitaPlatform_Init();
     VitaPerf_Init();
     VITA_LOG("[INIT] FireRed Vita starting (built " __DATE__ " " __TIME__ ")\n");
+#ifdef PORT_EXTERNAL_ASSETS
+    if (!VitaData_Init() || !VitaBundles_Init() || !VitaMaps_Init() || !VitaAssets_Init())
+    {
+        VITA_LOG("[INIT] External data init failed: %s\n", VitaData_Error());
+        VitaPlatform_Exit();
+    }
+#endif
     if (SDL_Init(SDL_INIT_AUDIO) < 0)
     {
         VITA_LOG("[INIT] SDL_Init failed: %s\n", SDL_GetError());

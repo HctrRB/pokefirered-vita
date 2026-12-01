@@ -153,3 +153,17 @@ ListMenu_GetFieldListForUi
 CB2_UiHost
 gUiHideBattleHudSprites
 gVitaBuildVersion
+
+# Externalized game data & Web VPK Builder generated artifacts (build-vita/, dist/)
+fireredvita.pak
+fireredvita.recipe
+FireRedVita-WebPayload.zip
+web-manifest.json
+ui_atlas_clean.bin
+asset_index.bin
+abi.bin
+layouts.bin
+gamedata.rel
+scripts.rel
+songs.rel
+pokefirered_image

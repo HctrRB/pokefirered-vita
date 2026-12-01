@@ -29,6 +29,7 @@ void free(void *ptr);
 
 #define PORT_LZ77_HEADER 0x10
 
+#ifndef PORT_EXTERNAL_ASSETS
 static bool32 Port_IsValidLz77Header(const void *src)
 {
     const u8 *bytes = src;
@@ -43,6 +44,7 @@ static bool32 Port_IsValidLz77Header(const void *src)
     decompressedSize = (bytes[3] << 16) | (bytes[2] << 8) | bytes[1];
     return decompressedSize != 0;
 }
+#endif
 
 /*
  * A source that is not LZ77: what it was before resolving (a game symbol, an

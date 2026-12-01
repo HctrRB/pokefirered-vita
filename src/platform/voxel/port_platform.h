@@ -18,6 +18,7 @@ bool Port_IsLinkedData(const void *ptr);
 
 #define FIRERED_LAYOUT_COUNT 383u
 
+#ifndef PORT_EXTERNAL_ASSETS
 static inline const void *Port_ResolveAssetPointer(const void *ptr)
 {
     return ptr;
@@ -36,6 +37,7 @@ static inline const struct MapLayout *Port_GetMapLayoutById(u16 layoutId)
         return gMapLayouts[layoutId - 1u];
     return NULL;
 }
+#endif
 
 #ifdef __cplusplus
 }

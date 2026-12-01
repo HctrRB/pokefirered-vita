@@ -1,0 +1,16 @@
+{
+  "name": "Pokémon FireRed Vita — Web VPK Builder",
+  "short_name": "FireRed Vita",
+  "description": "Build your own native PS Vita pokefirered.vpk directly in your browser from your legitimate FireRed .gba cartridge dump.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0E0707",
+  "theme_color": "#EF4444",
+  "icons": [
+    {
+      "src": "assets/web/media/favicon-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    }
+  ]
+}

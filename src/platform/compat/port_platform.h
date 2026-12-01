@@ -24,7 +24,9 @@ void Port_InitVramBanks(void);
 void Port_SyncVramToHardware(void);
 void Port_AudioSyncPlayerState(void);
 #ifdef PLATFORM_VITA
+#ifndef PORT_EXTERNAL_ASSETS
 static inline void Port_RecordMainLoopIteration(void) {}
+#endif
 static inline void Port_SetGfxTilesetDebug(u8 secondary, u16 size, u8 nonzero)
 {
     (void)secondary;
@@ -45,12 +47,49 @@ static inline void Port_SetGfxMetatileDebug(u16 id, u8 resolved, u16 first, u16 
     (void)second;
 }
 
-/* ── External resources (linked via INCBIN on PS Vita -> identity helpers) ─ */
 static inline void Port_ProfileMark(const char *label) { (void)label; }
 static inline void Port_ProfBegin(void) {}
 static inline void Port_ProfAcc(const char *name) { (void)name; }
-static inline void Port_AssetPreload(void) {}
 static inline void Port_TextPreload(void) {}
+static inline void Port_PreloadLatinFonts(void) {}
+static inline const void *Port_ResolveEventPointer(const void *ptr) { return ptr; }
+static inline const u8 *Port_ResolveScriptPointer(const u8 *ptr) { return ptr; }
+
+#ifdef PORT_EXTERNAL_ASSETS
+/* Externalised INCBIN & map assets resolved via vita_assets.c / vita_map_loader.c. */
+#include "platform/port_assets.h"
+static inline u32 Port_GetAssetSizeSized(const void *ptr, u32 size)
+{
+    const u32 exact = Port_GetAssetSizeExact(ptr);
+    return exact != 0u ? exact : size;
+}
+static inline bool Port_LoadAssetToBuffer(const char *path, void *dest, u32 maxSize)
+{
+    (void)path;
+    (void)dest;
+    (void)maxSize;
+    return false;
+}
+static inline bool Port_LoadAssetPointerToHeap(const void *ptr, u8 **outBuf, u32 *outSize)
+{
+    (void)ptr;
+    if (outBuf != NULL)
+        *outBuf = NULL;
+    if (outSize != NULL)
+        *outSize = 0;
+    return false;
+}
+static inline const void *Port_ResolveAssetPointerInContainingAsset(const void *ptr, u32 size)
+{
+    return Port_ResolveAssetPointerSized(ptr, size);
+}
+static inline const void *Port_PeekSpriteFramePointer(const void *base, u32 size, u32 offset)
+{
+    return Port_ResolveSpriteFramePointer(base, size, offset);
+}
+#else
+/* ── External resources (linked via INCBIN on PS Vita -> identity helpers) ─ */
+static inline void Port_AssetPreload(void) {}
 static inline bool Port_IsAssetStub(const void *ptr) { (void)ptr; return false; }
 static inline const char *Port_GetAssetPath(const void *ptr) { (void)ptr; return NULL; }
 static inline u32 Port_GetAssetSize(const void *ptr) { (void)ptr; return 0; }
@@ -120,11 +159,9 @@ static inline const void *Port_PeekSpriteFramePointer(const void *base, u32 size
     return (const u8 *)base + offset;
 }
 static inline const void *Port_ResolveFontPointer(const void *ptr) { return ptr; }
-static inline void Port_PreloadLatinFonts(void) {}
 static inline u32 Port_GetDecompressedAssetSize(const void *ptr) { (void)ptr; return 0; }
-static inline const void *Port_ResolveEventPointer(const void *ptr) { return ptr; }
-static inline const u8 *Port_ResolveScriptPointer(const u8 *ptr) { return ptr; }
-static inline const u8 *Port_ResolveTextPointer(const u8 *ptr) { return ptr; }
+static inline const u8 *Port_ResolveTextPointer(const void *ptr) { return ptr; }
+#endif
 #else
 void Port_RecordMainLoopIteration(void);
 void Port_SetGfxTilesetDebug(u8 secondary, u16 size, u8 nonzero);
@@ -175,9 +212,9 @@ bool Port_IsLinkedData(const void *ptr);
 
 const struct MapLayout *Port_GetMapLayoutById(u16 mapLayoutId);
 const struct MapHeader *Port_GetMapHeaderByGroupAndId(u16 mapGroup, u16 mapNum);
-#ifdef PLATFORM_VITA
+#if defined(PLATFORM_VITA) && !defined(PORT_EXTERNAL_ASSETS)
 static inline const void *Port_ResolveMapAssetPointer(const void *ptr) { return ptr; }
-#else
+#elif !defined(PORT_EXTERNAL_ASSETS)
 const void *Port_ResolveMapAssetPointer(const void *ptr);
 #endif
 

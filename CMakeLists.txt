@@ -53,6 +53,7 @@ set(GAME_DEFINES
     -DPORTABLE
     -DPORT_BRIDGE
     -DPLATFORM_VITA
+    -DPORT_EXTERNAL_ASSETS
     -DRENDERER_FAST_DRAW
     -DMODERN=1
     -DUBFIX
@@ -161,9 +162,34 @@ foreach(SOURCE IN LISTS GAME_C)
     list(APPEND GENERATED_C "${OUTPUT}")
 endforeach()
 
-# --- Data and song assembly, relinked into one object (generated/game_data.o) ---
+# --- Externalised data, map, script and song assembly ---
+set(VITA_STAGING_ENGINE "${CMAKE_BINARY_DIR}/staging/engine")
+set(VITA_STAGING_GAME "${CMAKE_BINARY_DIR}/staging/game")
+set(VITA_MAPS_DIR "${CMAKE_BINARY_DIR}/generated/vita_maps")
+set(VITA_MAPS_S "${VITA_MAPS_DIR}/maps.s")
+set(VITA_MAP_LAYOUTS_INC "${VITA_MAPS_DIR}/map_layouts.inc")
+set(VITA_LAYOUTS_BIN "${VITA_STAGING_GAME}/maps/layouts.bin")
+file(GLOB_RECURSE MAP_LAYOUT_BINS CONFIGURE_DEPENDS "${ROOT}/data/layouts/*.bin")
+add_custom_command(
+    OUTPUT "${VITA_MAPS_S}" "${VITA_MAP_LAYOUTS_INC}" "${VITA_LAYOUTS_BIN}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_map_data.py"
+            --root "${ROOT}"
+            --out-asm-dir "${VITA_MAPS_DIR}"
+            --out-bin "${VITA_LAYOUTS_BIN}"
+    DEPENDS "${ROOT}/tools/vita_pak/gen_map_data.py"
+            "${ROOT}/data/layouts/layouts.inc"
+            "${ROOT}/data/maps.s"
+            ${MAP_LAYOUT_BINS}
+    COMMENT "Externalising map layouts (gen_map_data)"
+    VERBATIM)
+
 file(GLOB DATA_ASM CONFIGURE_DEPENDS "${ROOT}/data/*.s")
-list(FILTER DATA_ASM EXCLUDE REGEX "/data/multiboot_(berry_glitch_fix|ereader|pokemon_colosseum)\\.s$")
+list(FILTER DATA_ASM EXCLUDE REGEX "/data/(maps|multiboot_berry_glitch_fix|multiboot_ereader|multiboot_pokemon_colosseum)\\.s$")
+set(SCRIPT_ASM_REGEX "/data/(battle_ai_scripts|battle_anim_scripts|battle_scripts_1|battle_scripts_2|event_scripts|field_effect_scripts)\\.s$")
+set(SCRIPT_ASM ${DATA_ASM})
+list(FILTER SCRIPT_ASM INCLUDE REGEX "${SCRIPT_ASM_REGEX}")
+list(FILTER DATA_ASM EXCLUDE REGEX "${SCRIPT_ASM_REGEX}")
+list(APPEND DATA_ASM "${VITA_MAPS_S}")
 file(GLOB SONG_ASM CONFIGURE_DEPENDS "${ROOT}/sound/songs/*.s" "${ROOT}/sound/songs/midi/*.s")
 
 set(SPECIAL_IDS "${CMAKE_BINARY_DIR}/generated/special_ids.inc")
@@ -177,9 +203,17 @@ add_custom_command(
 set(ASM_DEFSYMS --defsym FIRERED=1 --defsym REVISION=1 --defsym ENGLISH=1 --defsym MODERN=1 --defsym PORTABLE=1 --defsym UBFIX=1)
 string(REPLACE ";" " " ASM_DEFSYMS_STR "${ASM_DEFSYMS}")
 
-set(GENERATED_ASM)
-foreach(SOURCE IN LISTS DATA_ASM SONG_ASM)
-    file(RELATIVE_PATH RELATIVE_SOURCE "${ROOT}" "${SOURCE}")
+set(GENERATED_DATA_O)
+set(GENERATED_SCRIPT_O)
+set(GENERATED_SONG_O)
+foreach(SOURCE IN LISTS DATA_ASM SCRIPT_ASM SONG_ASM)
+    if(SOURCE STREQUAL VITA_MAPS_S)
+        set(RELATIVE_SOURCE "data/maps.s")
+        set(INPUT_ARG "${VITA_MAPS_S}")
+    else()
+        file(RELATIVE_PATH RELATIVE_SOURCE "${ROOT}" "${SOURCE}")
+        set(INPUT_ARG "${RELATIVE_SOURCE}")
+    endif()
     set(OUTPUT "${CMAKE_BINARY_DIR}/generated/${RELATIVE_SOURCE}.o")
     get_filename_component(OUTPUT_DIR "${OUTPUT}" DIRECTORY)
     if(SOURCE MATCHES "/sound/songs/")
@@ -189,24 +223,34 @@ foreach(SOURCE IN LISTS DATA_ASM SONG_ASM)
             COMMAND /bin/bash -eo pipefail -c "cd '${ROOT}' && sed -e 's/\\.4byte/\\.word/g;s/\\.2byte/\\.short/g' '${RELATIVE_SOURCE}' > '${OUTPUT}.s' && '${VITA_AS}' -march=armv7-a ${ASM_DEFSYMS_STR} -I sound -o '${OUTPUT}' '${OUTPUT}.s'"
             DEPENDS "${SOURCE}"
             VERBATIM)
+        list(APPEND GENERATED_SONG_O "${OUTPUT}")
     else()
+        if(SOURCE STREQUAL VITA_MAPS_S)
+            set(EXTRA_ASM_DEPS "${VITA_MAP_LAYOUTS_INC}")
+        else()
+            set(EXTRA_ASM_DEPS "")
+        endif()
         add_custom_command(
             OUTPUT "${OUTPUT}"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${OUTPUT_DIR}"
-            COMMAND /bin/bash -eo pipefail -c "cd '${ROOT}' && { printf '.include \"special_ids.inc\"\\n'; '${PREPROC}' '${RELATIVE_SOURCE}' charmap.txt | '${VITA_CPP}' -I include -nostdinc -undef -Wno-unicode | tr -d '\\r' | '${PREPROC}' -ie '${RELATIVE_SOURCE}' charmap.txt | sed -e 's/\\.4byte/\\.word/g;s/\\.2byte/\\.short/g'; } > '${OUTPUT}.s' && '${VITA_AS}' -march=armv7-a ${ASM_DEFSYMS_STR} -I . -I sound -I '${CMAKE_BINARY_DIR}/generated' -o '${OUTPUT}' '${OUTPUT}.s'"
-            DEPENDS "${SOURCE}" "${PREPROC}" "${ROOT}/charmap.txt" "${SPECIAL_IDS}"
+            COMMAND /bin/bash -eo pipefail -c "cd '${ROOT}' && { printf '.include \"special_ids.inc\"\\n'; '${PREPROC}' '${INPUT_ARG}' charmap.txt | '${VITA_CPP}' -I include -nostdinc -undef -Wno-unicode | tr -d '\\r' | '${PREPROC}' -ie '${INPUT_ARG}' charmap.txt | sed -e 's/\\.4byte/\\.word/g;s/\\.2byte/\\.short/g'; } > '${OUTPUT}.s' && '${VITA_AS}' -march=armv7-a ${ASM_DEFSYMS_STR} -I . -I sound -I '${CMAKE_BINARY_DIR}/generated' -o '${OUTPUT}' '${OUTPUT}.s'"
+            DEPENDS "${SOURCE}" "${PREPROC}" "${ROOT}/charmap.txt" "${SPECIAL_IDS}" ${EXTRA_ASM_DEPS}
             VERBATIM)
+        if(SOURCE MATCHES "${SCRIPT_ASM_REGEX}")
+            list(APPEND GENERATED_SCRIPT_O "${OUTPUT}")
+        else()
+            list(APPEND GENERATED_DATA_O "${OUTPUT}")
+        endif()
     endif()
-    list(APPEND GENERATED_ASM "${OUTPUT}")
 endforeach()
 
-# Game data holds runtime pointers (maps.s, event_scripts.s, sound_data.s), so CMake renames its
-# .rodata to writable .data before final link. Response file keeps paths relative to avoid MSYS2
+# Game data holds runtime pointers (maps.s, sound_data.s), so CMake renames its .rodata to writable
+# .data before final link into .vita_gamedata. Response file keeps paths relative to avoid MSYS2
 # command-line length limits.
 set(GAME_DATA_OBJECT "${CMAKE_BINARY_DIR}/generated/game_data.o")
 set(GAME_DATA_RSP "${CMAKE_BINARY_DIR}/generated/game_data.rsp")
 set(GAME_DATA_RSP_CONTENT "")
-foreach(OBJECT IN LISTS GENERATED_ASM)
+foreach(OBJECT IN LISTS GENERATED_DATA_O)
     file(RELATIVE_PATH RELATIVE_OBJECT "${CMAKE_BINARY_DIR}/generated" "${OBJECT}")
     string(APPEND GAME_DATA_RSP_CONTENT "${RELATIVE_OBJECT}\n")
 endforeach()
@@ -216,11 +260,73 @@ add_custom_command(
     COMMAND "${VITA_LD}" -r -o game_data.o.tmp @game_data.rsp
     COMMAND "${VITA_OBJCOPY}" --rename-section .rodata=.data,alloc,load,data,contents game_data.o.tmp game_data.o.renamed
     COMMAND "${CMAKE_COMMAND}" -E rename game_data.o.renamed game_data.o
-    DEPENDS ${GENERATED_ASM} "${GAME_DATA_RSP}"
+    DEPENDS ${GENERATED_DATA_O} "${GAME_DATA_RSP}"
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/generated"
     COMMENT "Linking game data (generated/game_data.o)"
     VERBATIM)
 set_source_files_properties("${GAME_DATA_OBJECT}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+
+set(VITA_SCRIPT_RSP "${CMAKE_BINARY_DIR}/generated/vita_script_objects.rsp")
+set(VITA_SCRIPT_RSP_CONTENT "")
+foreach(OBJECT IN LISTS GENERATED_SCRIPT_O)
+    string(APPEND VITA_SCRIPT_RSP_CONTENT "${OBJECT}\n")
+endforeach()
+file(WRITE "${VITA_SCRIPT_RSP}" "${VITA_SCRIPT_RSP_CONTENT}")
+set(VITA_SCRIPT_BLOB_S "${CMAKE_BINARY_DIR}/generated/vita_script_blob.s")
+set(VITA_SCRIPT_KEEP_S "${CMAKE_BINARY_DIR}/generated/vita_script_keep.s")
+set(VITA_SCRIPT_BLOB_O "${CMAKE_BINARY_DIR}/generated/vita_script_blob.s.o")
+set(VITA_SCRIPT_KEEP_O "${CMAKE_BINARY_DIR}/generated/vita_script_keep.s.o")
+add_custom_command(
+    OUTPUT "${VITA_SCRIPT_BLOB_S}" "${VITA_SCRIPT_KEEP_S}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_script_bundle.py"
+            --objects-rsp "${VITA_SCRIPT_RSP}"
+            --blob-asm "${VITA_SCRIPT_BLOB_S}"
+            --keep-asm "${VITA_SCRIPT_KEEP_S}"
+    DEPENDS "${ROOT}/tools/vita_pak/gen_script_bundle.py"
+            "${ROOT}/tools/vita_pak/vita_bundle.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+            "${VITA_SCRIPT_RSP}"
+            ${GENERATED_SCRIPT_O}
+    COMMENT "Generating script bundle reservation (.bss + keep)"
+    VERBATIM)
+add_custom_command(
+    OUTPUT "${VITA_SCRIPT_BLOB_O}"
+    COMMAND "${VITA_AS}" -march=armv7-a -o "${VITA_SCRIPT_BLOB_O}" "${VITA_SCRIPT_BLOB_S}"
+    DEPENDS "${VITA_SCRIPT_BLOB_S}"
+    VERBATIM)
+add_custom_command(
+    OUTPUT "${VITA_SCRIPT_KEEP_O}"
+    COMMAND "${VITA_AS}" -march=armv7-a -o "${VITA_SCRIPT_KEEP_O}" "${VITA_SCRIPT_KEEP_S}"
+    DEPENDS "${VITA_SCRIPT_KEEP_S}"
+    VERBATIM)
+set_source_files_properties("${VITA_SCRIPT_BLOB_O}" "${VITA_SCRIPT_KEEP_O}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+
+set(VITA_SONG_RSP "${CMAKE_BINARY_DIR}/generated/vita_song_objects.rsp")
+set(VITA_SONG_RSP_CONTENT "")
+foreach(OBJECT IN LISTS GENERATED_SONG_O)
+    string(APPEND VITA_SONG_RSP_CONTENT "${OBJECT}\n")
+endforeach()
+file(WRITE "${VITA_SONG_RSP}" "${VITA_SONG_RSP_CONTENT}")
+set(VITA_SONG_BLOB_S "${CMAKE_BINARY_DIR}/generated/vita_song_blob.s")
+set(VITA_SONG_BLOB_O "${CMAKE_BINARY_DIR}/generated/vita_song_blob.s.o")
+add_custom_command(
+    OUTPUT "${VITA_SONG_BLOB_S}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_sound_bundle.py"
+            --objects-rsp "${VITA_SONG_RSP}"
+            --blob-asm "${VITA_SONG_BLOB_S}"
+    DEPENDS "${ROOT}/tools/vita_pak/gen_sound_bundle.py"
+            "${ROOT}/tools/vita_pak/vita_bundle.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+            "${VITA_SONG_RSP}"
+            ${GENERATED_SONG_O}
+    COMMENT "Generating song bundle reservation (.bss)"
+    VERBATIM)
+add_custom_command(
+    OUTPUT "${VITA_SONG_BLOB_O}"
+    COMMAND "${VITA_AS}" -march=armv7-a -o "${VITA_SONG_BLOB_O}" "${VITA_SONG_BLOB_S}"
+    DEPENDS "${VITA_SONG_BLOB_S}"
+    VERBATIM)
+set_source_files_properties("${VITA_SONG_BLOB_O}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
 
 # --- Game side and platform side split ---
 # All mutable game state (RAM, emulated VRAM/OAM/PLTT/registers in bios.c, sound, flash save,
@@ -300,12 +406,7 @@ add_custom_command(
     VERBATIM)
 set_source_files_properties("${GAME_COMBINED_OBJECT}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
 
-# --- Executable ---
-add_executable(pokefirered ${PLATFORM_SIDE_C} "${GAME_COMBINED_OBJECT}" "${GAME_DATA_OBJECT}")
-target_include_directories(pokefirered PRIVATE ${COMMON_INCLUDE_DIRS})
-target_compile_options(pokefirered PRIVATE ${PLATFORM_COMPILE_OPTIONS})
-
-# Build version stamp (gVitaBuildVersion) regenerated cleanly whenever git describe changes.
+# --- Executables (PROGBITS staging image + NOLOAD Vita ELF) ---
 find_package(Git QUIET)
 set(GAME_VERSION_C "${CMAKE_BINARY_DIR}/version/game_version.c")
 add_custom_target(game_version
@@ -314,11 +415,19 @@ add_custom_target(game_version
     BYPRODUCTS "${GAME_VERSION_C}"
     COMMENT "Reading the game version (git describe)"
     VERBATIM)
-add_dependencies(pokefirered game_version)
-target_sources(pokefirered PRIVATE "${GAME_VERSION_C}")
+
+add_library(platform_side OBJECT ${PLATFORM_SIDE_C} "${GAME_VERSION_C}")
+target_include_directories(platform_side PRIVATE ${COMMON_INCLUDE_DIRS})
+target_compile_options(platform_side PRIVATE ${PLATFORM_COMPILE_OPTIONS})
+add_dependencies(platform_side game_version)
+
+set(GAMEDATA_TYPE "")
+configure_file("${ROOT}/vita/vita.lds.in" "${CMAKE_BINARY_DIR}/vita_image.lds" @ONLY)
+set(GAMEDATA_TYPE "(NOLOAD)")
+configure_file("${ROOT}/vita/vita.lds.in" "${CMAKE_BINARY_DIR}/vita_noload.lds" @ONLY)
 
 find_package(SDL2 REQUIRED CONFIG)
-target_link_libraries(pokefirered PRIVATE
+set(VITA_LINK_LIBS
     SDL2::SDL2-static
     vitaGL
     vitashark
@@ -336,17 +445,62 @@ target_link_libraries(pokefirered PRIVATE
     SceRtc_stub
     stdc++
     m)
+
+set(VITA_LINK_OBJECTS
+    $<TARGET_OBJECTS:platform_side>
+    "${GAME_COMBINED_OBJECT}"
+    "${GAME_DATA_OBJECT}"
+    "${VITA_SCRIPT_BLOB_O}"
+    "${VITA_SCRIPT_KEEP_O}"
+    "${VITA_SONG_BLOB_O}")
+
+add_custom_target(vita_generated_blobs DEPENDS
+    "${GAME_COMBINED_OBJECT}"
+    "${GAME_DATA_OBJECT}"
+    "${VITA_SCRIPT_BLOB_O}"
+    "${VITA_SCRIPT_KEEP_O}"
+    "${VITA_SONG_BLOB_O}")
+
+add_executable(pokefirered_image ${VITA_LINK_OBJECTS})
+add_dependencies(pokefirered_image vita_generated_blobs)
+target_link_libraries(pokefirered_image PRIVATE ${VITA_LINK_LIBS})
+target_link_options(pokefirered_image PRIVATE
+    -Wl,-q
+    -Wl,-z,nocopyreloc
+    -Wl,-z,max-page-size=0x10000
+    -Wl,-z,common-page-size=0x10000
+    "-Wl,-T,${CMAKE_BINARY_DIR}/vita_image.lds"
+    "-Wl,-Map,${CMAKE_BINARY_DIR}/image/pokefirered_image.map")
+set_target_properties(pokefirered_image PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/image"
+    LINK_DEPENDS "${CMAKE_BINARY_DIR}/vita_image.lds")
+set_property(TARGET pokefirered_image PROPERTY RULE_LAUNCH_LINK "bash '${ROOT}/vita/vita_link.sh'")
+
+add_executable(pokefirered ${VITA_LINK_OBJECTS})
+add_dependencies(pokefirered vita_generated_blobs)
+target_link_libraries(pokefirered PRIVATE ${VITA_LINK_LIBS})
 target_link_options(pokefirered PRIVATE
     -Wl,-q
     -Wl,-z,nocopyreloc
     -Wl,-z,max-page-size=0x10000
-    -Wl,-z,common-page-size=0x10000)
+    -Wl,-z,common-page-size=0x10000
+    "-Wl,-T,${CMAKE_BINARY_DIR}/vita_noload.lds")
+set_target_properties(pokefirered PROPERTIES LINK_DEPENDS "${CMAKE_BINARY_DIR}/vita_noload.lds")
 
 # Leaves room after the executable LOAD segment for SCE module info appended by vita-elf-create.
 set_property(TARGET pokefirered PROPERTY RULE_LAUNCH_LINK "bash '${ROOT}/vita/vita_link.sh'")
 
+# vita-elf-create refuses .rel.* targeting NOLOAD sections; keep unstripped pokefirered ELF for tooling.
+set(POKEFIRERED_VELF_ELF "${CMAKE_BINARY_DIR}/pokefirered.velf.elf")
+add_custom_command(
+    OUTPUT "${POKEFIRERED_VELF_ELF}"
+    COMMAND "${VITA_OBJCOPY}" --remove-section=.rel.vita_gamedata "$<TARGET_FILE:pokefirered>" "${POKEFIRERED_VELF_ELF}"
+    DEPENDS pokefirered "$<TARGET_FILE:pokefirered>"
+    COMMENT "Stripping NOLOAD relocations for vita-elf-create"
+    VERBATIM)
+
 # UNSAFE: the game reads and writes ux0:data/FRVITA/.
-vita_create_self(eboot.bin pokefirered UNSAFE)
+vita_create_self(eboot.bin "${POKEFIRERED_VELF_ELF}" UNSAFE)
 
 # --- Build-time gates (Phase F1/F3) ---
 if(VITA_CORE_BOUNDARY)
@@ -420,6 +574,9 @@ set(VPK_FILE_ARGS)
 set(VPK_FILE_DEPS)
 foreach(FILE_NAME IN LISTS SCE_SYS_FILES)
     set(SCE_FILE "${SCE_SYS}/${FILE_NAME}")
+    if(VITA_LOCALE STREQUAL "es" AND FILE_NAME STREQUAL "livearea/contents/startup.png" AND EXISTS "${SCE_SYS}/livearea/contents/startup_es.png")
+        set(SCE_FILE "${SCE_SYS}/livearea/contents/startup_es.png")
+    endif()
     if(EXISTS "${ROOT}/vita/sce_sys_custom/${FILE_NAME}")
         set(SCE_FILE "${ROOT}/vita/sce_sys_custom/${FILE_NAME}")
     endif()
@@ -479,6 +636,112 @@ if(FOLLOWER_ASSETS)
     list(APPEND VPK_FILE_ARGS -a "${FOLLOWERS_PAK}=followers/followers.pak")
     list(APPEND VPK_FILE_DEPS "${FOLLOWERS_PAK}")
 endif()
+
+# --- External bundles, INCBIN index, engine ABI, and fireredvita.pak ---
+set(VITA_GAMEDATA_BIN "${VITA_STAGING_GAME}/gamedata/gamedata.bin")
+set(VITA_GAMEDATA_REL "${VITA_STAGING_ENGINE}/gamedata/gamedata.rel")
+add_custom_command(
+    OUTPUT "${VITA_GAMEDATA_BIN}" "${VITA_GAMEDATA_REL}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_gamedata_bundle.py"
+            --image "$<TARGET_FILE:pokefirered_image>"
+            --elf "$<TARGET_FILE:pokefirered>"
+            --out-dir "${VITA_STAGING_GAME}/gamedata"
+            --rel-dir "${VITA_STAGING_ENGINE}/gamedata"
+    DEPENDS pokefirered_image pokefirered "$<TARGET_FILE:pokefirered_image>" "$<TARGET_FILE:pokefirered>"
+            "${ROOT}/tools/vita_pak/gen_gamedata_bundle.py"
+            "${ROOT}/tools/vita_pak/vita_bundle.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+    COMMENT "Generating .vita_gamedata bundle"
+    VERBATIM)
+
+set(VITA_SCRIPTS_BIN "${VITA_STAGING_GAME}/scripts/scripts.bin")
+set(VITA_SCRIPTS_REL "${VITA_STAGING_ENGINE}/scripts/scripts.rel")
+add_custom_command(
+    OUTPUT "${VITA_SCRIPTS_BIN}" "${VITA_SCRIPTS_REL}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_script_bundle.py"
+            --objects-rsp "${VITA_SCRIPT_RSP}"
+            --elf "$<TARGET_FILE:pokefirered>"
+            --out-dir "${VITA_STAGING_GAME}/scripts"
+            --rel-dir "${VITA_STAGING_ENGINE}/scripts"
+    DEPENDS pokefirered "$<TARGET_FILE:pokefirered>" "${VITA_SCRIPT_RSP}" ${GENERATED_SCRIPT_O}
+            "${ROOT}/tools/vita_pak/gen_script_bundle.py"
+            "${ROOT}/tools/vita_pak/vita_bundle.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+    COMMENT "Generating scripts bundle"
+    VERBATIM)
+
+set(VITA_SONGS_BIN "${VITA_STAGING_GAME}/sound/songs.bin")
+set(VITA_SONGS_REL "${VITA_STAGING_ENGINE}/sound/songs.rel")
+add_custom_command(
+    OUTPUT "${VITA_SONGS_BIN}" "${VITA_SONGS_REL}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_sound_bundle.py"
+            --objects-rsp "${VITA_SONG_RSP}"
+            --elf "$<TARGET_FILE:pokefirered>"
+            --out-dir "${VITA_STAGING_GAME}/sound"
+            --rel-dir "${VITA_STAGING_ENGINE}/sound"
+    DEPENDS pokefirered "$<TARGET_FILE:pokefirered>" "${VITA_SONG_RSP}" ${GENERATED_SONG_O}
+            "${ROOT}/tools/vita_pak/gen_sound_bundle.py"
+            "${ROOT}/tools/vita_pak/vita_bundle.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+    COMMENT "Generating songs bundle"
+    VERBATIM)
+
+set(VITA_ASSET_INDEX_BIN "${VITA_STAGING_ENGINE}/assets/asset_index.bin")
+add_custom_command(
+    OUTPUT "${VITA_ASSET_INDEX_BIN}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/gen_asset_table.py"
+            --root "${ROOT}"
+            --elf "$<TARGET_FILE:pokefirered>"
+            --out-engine-dir "${VITA_STAGING_ENGINE}"
+            --out-game-dir "${VITA_STAGING_GAME}"
+    DEPENDS pokefirered "$<TARGET_FILE:pokefirered>"
+            "${ROOT}/tools/vita_pak/gen_asset_table.py"
+            "${ROOT}/tools/vita_pak/elf32.py"
+    COMMENT "Indexing and staging externalised INCBIN assets"
+    VERBATIM)
+
+set(VITA_ABI_BIN "${VITA_STAGING_ENGINE}/engine/abi.bin")
+add_custom_command(
+    OUTPUT "${VITA_ABI_BIN}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/staging.py" abi
+            --game-dir "${VITA_STAGING_GAME}"
+            --out "${VITA_ABI_BIN}"
+    DEPENDS "${VITA_LAYOUTS_BIN}" "${VITA_GAMEDATA_BIN}" "${VITA_SCRIPTS_BIN}"
+            "${VITA_SONGS_BIN}" "${VITA_ASSET_INDEX_BIN}"
+            "${ROOT}/tools/vita_pak/staging.py" "${ROOT}/tools/vita_pak/pak.py"
+    COMMENT "Computing engine ABI digest"
+    VERBATIM)
+
+set(FIREREDVITA_PAK "${CMAKE_BINARY_DIR}/fireredvita.pak")
+if(DEFINED VITA_ROM_PATH AND EXISTS "${VITA_ROM_PATH}")
+    set(VITA_ROM_ARGS --rom "${VITA_ROM_PATH}")
+else()
+    set(VITA_ROM_ARGS "")
+endif()
+add_custom_command(
+    OUTPUT "${FIREREDVITA_PAK}"
+    COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita_pak/staging.py" pak
+            --game-dir "${VITA_STAGING_GAME}"
+            --out "${FIREREDVITA_PAK}"
+            --abi-file "${VITA_ABI_BIN}"
+            --global-h "${ROOT}/include/constants/global.h"
+            ${VITA_ROM_ARGS}
+    DEPENDS "${VITA_ABI_BIN}" "${VITA_LAYOUTS_BIN}" "${VITA_GAMEDATA_BIN}"
+            "${VITA_SCRIPTS_BIN}" "${VITA_SONGS_BIN}" "${VITA_ASSET_INDEX_BIN}"
+            "${ROOT}/tools/vita_pak/staging.py" "${ROOT}/tools/vita_pak/pak.py"
+    COMMENT "Packing fireredvita.pak"
+    VERBATIM)
+
+list(APPEND VPK_FILE_ARGS
+    -a "${VITA_ABI_BIN}=engine/abi.bin"
+    -a "${VITA_ASSET_INDEX_BIN}=assets/asset_index.bin"
+    -a "${VITA_GAMEDATA_REL}=gamedata/gamedata.rel"
+    -a "${VITA_SCRIPTS_REL}=scripts/scripts.rel"
+    -a "${VITA_SONGS_REL}=sound/songs.rel"
+    -a "${FIREREDVITA_PAK}=fireredvita.pak")
+list(APPEND VPK_FILE_DEPS
+    "${VITA_ABI_BIN}" "${VITA_ASSET_INDEX_BIN}" "${VITA_GAMEDATA_REL}"
+    "${VITA_SCRIPTS_REL}" "${VITA_SONGS_REL}" "${FIREREDVITA_PAK}")
 
 set(PARAM_SFO "${CMAKE_BINARY_DIR}/param.sfo")
 add_custom_command(

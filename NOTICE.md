@@ -49,9 +49,13 @@ the game's graphics, sounds, or binary data, nor any ROM; built VPKs contain com
 ## Original PS Vita code
 
 The localization tools `tools/locales/match_rom.py`, `tools/locales/gen_manifest.py`
-(method) and `tools/locales/localize.py` are adapted from Emerald 3DS's locale tools and carry
-**CC BY-NC-SA 4.0**. The Spanish manifest `tools/locales/es/manifest.json.gz` holds source
-positions and ROM offsets only; no ROM text or graphics are distributed.
+(method) and `tools/locales/localize.py`, as well as the external-data recipe/precompiler and
+browser-builder modules (`tools/vita_pak/gen_recipe.py`, `tools/vita_pak/voxel_precompile.py`,
+`tools/vita_pak/vtree_manifest.py`, `tools/vita_pak/pak.py`, and
+`builder/pokefirered_vita_builder/{rom,recipe,precompiled,vtree,webmanifest,followers,followers_sources}.py`),
+are adapted from Emerald 3DS / `pokeemerald-vita-3ds` and carry **CC BY-NC-SA 4.0**. The Spanish
+manifest `tools/locales/es/manifest.json.gz` and `fireredvita.recipe` hold structural metadata and
+ROM reconstruction instructions only; no ROM text, audio, or graphics are distributed.
 
 Original PS Vita port code written for this project and `pokeemerald-vita-3ds` that is not derived
 from `emerald-3ds` v0.5.0+ (the VitaSDK/vitaGL backend, build/asset scripts, telemetry, multicore

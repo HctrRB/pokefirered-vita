@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pokémon FireRed Vita — Native PS Vita 3D Port &amp; Web VPK Builder</title>
+  <meta name="description" content="Unofficial native PS Vita 3D voxel port of Pokémon FireRed. Build pokefirered.vpk directly in your browser from your own English (BPRE) or Spanish (BPRS) cartridge dump.">
+  <meta name="theme-color" content="#0E0707">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/web/media/favicon-128.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/web/media/favicon-128.png">
+  <link rel="apple-touch-icon" href="assets/web/media/favicon-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a class="brand-link" href="#top" aria-label="Pokémon FireRed Vita">
+        <picture>
+          <source data-logo-source="compact-webp" srcset="assets/web/logos/logo-compact-en.webp" type="image/webp">
+          <img class="brand-logo-compact" data-logo-img="compact" src="assets/web/logos/logo-compact-en.png" width="634" height="458" alt="EMERALD VITA compact logo with faceted Pokéball">
+        </picture>
+      </a>
+
+      <nav class="primary-nav" aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="#builder" data-i18n="nav_builder">Web Builder</a></li>
+          <li><a href="#features" data-i18n="nav_features">Features</a></li>
+          <li><a href="#gallery" data-i18n="nav_gallery">Captures</a></li>
+          <li><a href="#install" data-i18n="nav_install">Install</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-gh-btn" href="https://github.com/HctrRB/pokefirered-vita" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.95c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span data-i18n="nav_github">GitHub</span>
+        </a>
+
+        <div class="lang-switch" role="group" aria-label="Language / Idioma">
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="es" aria-pressed="false">ES</button>
+        </div>
+
+        <a class="btn btn-nav-cta" href="#builder" data-i18n="nav_cta">Build VPK</a>
+
+        <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="mobile-nav-drawer" data-i18n-aria="nav_menu_open" aria-label="Open navigation menu">
+          <svg class="icon-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+          <svg class="icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-nav-drawer" class="mobile-drawer" hidden>
+      <div class="container mobile-drawer-inner">
+        <a href="#builder" data-i18n="nav_builder" data-drawer-link>Web Builder</a>
+        <a href="#features" data-i18n="nav_features" data-drawer-link>Features</a>
+        <a href="#gallery" data-i18n="nav_gallery" data-drawer-link>Captures</a>
+        <a href="#install" data-i18n="nav_install" data-drawer-link>Install</a>
+        <div class="mobile-drawer-actions">
+          <a class="btn btn-secondary" href="https://github.com/HctrRB/pokefirered-vita" target="_blank" rel="noopener noreferrer" data-i18n="nav_github">GitHub</a>
+          <a class="btn btn-primary" href="#builder" data-i18n="hero_cta_build" data-drawer-link>Build Your VPK Now</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero-header">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="vita-pill-row">
+            <span class="badge-vita" data-i18n="hero_badge_vita">PS VITA HOMEBREW · 960×544</span>
+            <span class="badge-emerald" data-i18n="hero_badge_clean">100% CLIENT-SIDE · ZERO ROM UPLOADS</span>
+          </div>
+
+          <div class="hero-logo-wrap">
+            <picture>
+              <source data-logo-source="full-webp" srcset="assets/web/logos/logo-full-en.webp" type="image/webp">
+              <img class="brand-logo-hero" data-logo-img="full" src="assets/web/logos/logo-full-en.png" width="644" height="462" alt="POKÉMON EMERALD VITA full logo">
+            </picture>
+          </div>
+
+          <h1 class="hero-title" data-i18n="hero_title">Native 3D Voxel Port for PlayStation Vita</h1>
+          <p class="hero-lead" data-i18n="hero_lead">
+            Build your installable PS Vita VPK directly in your browser from your own English (BPRE) or Spanish (BPRS) Pokémon FireRed cartridge dump. Explore Kanto &amp; Sevii in 3D Voxel or HD-2D, with 48 Mega Evolutions, 260 wild species (full 386 National Dex obtainable solo), and a touch-first 960×544 UI.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#builder" data-i18n="hero_cta_build">Build Your VPK Now</a>
+            <a class="btn btn-secondary" href="#features" data-i18n="hero_cta_features">Explore Features</a>
+          </div>
+
+          <div class="hero-steps-strip">
+            <span class="hero-step-chip"><span class="hero-step-num">01</span> <span data-i18n="hero_step_1">Drop clean .gba / .zip</span></span>
+            <span class="hero-step-chip"><span class="hero-step-num">02</span> <span data-i18n="hero_step_2">Pyodide packs VPK in RAM</span></span>
+            <span class="hero-step-chip"><span class="hero-step-num">03</span> <span data-i18n="hero_step_3">Install on Vita via VitaShell</span></span>
+          </div>
+        </div>
+
+        <aside class="hero-showcase" aria-label="PS Vita Preview">
+          <div class="showcase-card">
+            <div class="showcase-topbar">
+              <span class="showcase-device-pill">
+                <span class="showcase-led" aria-hidden="true"></span>
+                <span>PS VITA · 960×544</span>
+              </span>
+              <span class="showcase-tech-tag">3D · HD-2D</span>
+            </div>
+
+            <div class="hero-stage-viewport">
+              <div class="vita-capture-slot" id="hero-capture-slot"></div>
+            </div>
+
+            <div class="showcase-tabs" role="tablist" aria-label="Render mode preview">
+              <button type="button" class="showcase-tab" role="tab" aria-selected="true" data-hero-mode="hd2d" data-i18n="hero_tab_hd2d">HD-2D</button>
+              <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="voxel" data-i18n="hero_tab_voxel">Voxel 3D</button>
+              <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="classic" data-i18n="hero_tab_classic">2D 16:9</button>
+              <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="ui" data-i18n="hero_tab_ui">Touch UI</button>
+            </div>
+
+            <div class="showcase-footer">
+              <span id="hero-showcase-caption" class="showcase-caption" data-i18n="gal_cap_1">3D HD-2D · Rustboro Sun &amp; DoF</span>
+              <a class="showcase-more-link" href="#gallery" data-i18n="hero_showcase_all">All 11 captures →</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Web VPK Builder -->
+    <section id="builder" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="builder_kicker">BROWSER VPK GENERATOR · PYODIDE WEB WORKER</span>
+          <h2 class="section-title" data-i18n="builder_title">Build pokefirered.vpk Locally</h2>
+          <p class="section-desc" data-i18n="builder_desc">
+            Drop your unmodified Pokémon FireRed .gba (or .zip) dump below, legally obtained from a physical cartridge you own. Every asset is extracted, verified, and packaged locally inside your browser RAM — your ROM never leaves your device.
+          </p>
+        </div>
+
+        <div class="builder-shell">
+          <div class="builder-card">
+            <div class="payload-bar">
+              <div>
+                <span id="payload-dot" class="status-dot pending" aria-hidden="true"></span>
+                <span id="payload-status-text" data-i18n="payload_loading">Checking release payload manifest…</span>
+              </div>
+              <div>
+                <button type="button" id="payload-load-btn" class="payload-manual-btn" data-i18n="payload_load_btn">Load Payload .zip</button>
+                <input type="file" id="payload-file-input" class="sr-only" accept=".zip">
+              </div>
+            </div>
+
+            <div id="rom-dropzone" class="rom-dropzone" role="button" tabindex="0" aria-describedby="dropzone-subtext">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </div>
+              <p class="dropzone-title" data-i18n="drop_title">Drop your Pokémon FireRed .gba or .zip here</p>
+              <p id="dropzone-subtext" class="dropzone-sub" data-i18n="drop_sub">Or click to browse · Clean 16 MB BPRE (USA/Europe) or BPRS (Spain)</p>
+              <input type="file" id="rom-file-input" class="sr-only" accept=".gba,.agb,.bin,.zip">
+            </div>
+
+            <div id="rom-detected" class="rom-detected" hidden aria-live="polite">
+              <div>
+                <strong id="rom-detected-code" class="rom-detected-code"></strong>
+                <div id="rom-detected-sha" class="rom-detected-sha"></div>
+              </div>
+              <span id="rom-detected-lang" class="badge-vita"></span>
+            </div>
+
+            <div id="builder-error" class="alert-error" role="alert" hidden>
+              <div class="alert-error-title">
+                <span aria-hidden="true">▲</span>
+                <span id="builder-error-title"></span>
+              </div>
+              <div id="builder-error-msg"></div>
+              <p id="builder-error-hint" class="alert-error-hint" hidden></p>
+            </div>
+
+            <div class="builder-options">
+              <label class="check-label" for="opt-followers">
+                <input type="checkbox" id="opt-followers" checked>
+                <span>
+                  <strong data-i18n="opt_followers_title">Include HeartGold/SoulSilver Follower Pokémon (followers.pak)</strong>
+                  <span class="check-sub" data-i18n="opt_followers_sub">Downloads and converts 419 pinned overworld follower sprites + localized dialogue directly from jsDelivr / GitHub.</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="builder-actions">
+              <button type="button" id="btn-build" class="btn btn-primary" disabled data-i18n="btn_build_vpk">Build pokefirered.vpk</button>
+              <button type="button" id="btn-download-again" class="btn btn-secondary" hidden data-i18n="btn_download_again">Download pokefirered.vpk</button>
+            </div>
+
+            <div id="progress-panel" class="progress-panel" hidden aria-live="polite">
+              <div class="progress-top">
+                <span id="progress-label" class="progress-stage-label"></span>
+                <span id="progress-pct" class="progress-pct">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+              <div class="stage-pills">
+                <div class="stage-pill" data-stage-pill="rom" data-i18n="stage_rom">1 · ROM</div>
+                <div class="stage-pill" data-stage-pill="data" data-i18n="stage_data">2 · Data Pak</div>
+                <div class="stage-pill" data-stage-pill="scenery" data-i18n="stage_scenery">3 · 3D &amp; UI</div>
+                <div class="stage-pill" data-stage-pill="verify" data-i18n="stage_verify">4 · VPK</div>
+              </div>
+            </div>
+
+            <div id="result-panel" class="result-panel" hidden aria-live="polite">
+              <div class="result-head">
+                <h3 class="result-title" data-i18n="result_ready_title">pokefirered.vpk Ready to Install</h3>
+                <code>PKFR00001</code>
+              </div>
+              <div class="result-stats">
+                <div class="stat-box">
+                  <span class="stat-k" data-i18n="stat_vpk_size">VPK Size</span>
+                  <span id="stat-size" class="stat-v">—</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-k" data-i18n="stat_language">Build Language</span>
+                  <span id="stat-lang" class="stat-v">—</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-k" data-i18n="stat_data_abi">Engine ABI</span>
+                  <span id="stat-abi" class="stat-v">—</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-k" data-i18n="stat_pak_entries">Pak Entries</span>
+                  <span id="stat-entries" class="stat-v">—</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-k" data-i18n="stat_followers">Followers</span>
+                  <span id="stat-followers" class="stat-v">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="side-card">
+            <h3 data-i18n="side_roms_title">Supported Cartridges</h3>
+            <ul class="rom-spec-list">
+              <li class="rom-spec-item">
+                <div class="rom-spec-head">
+                  <span data-i18n="side_rom_en_label">USA / Europe (English)</span>
+                  <span class="badge-emerald">BPRE</span>
+                </div>
+                <span class="rom-spec-sha">SHA-1: dd5945db9b930750cb39d00c84da8571feebf417</span>
+              </li>
+              <li class="rom-spec-item">
+                <div class="rom-spec-head">
+                  <span data-i18n="side_rom_es_label">Spain (Español)</span>
+                  <span class="badge-vita">BPRS</span>
+                </div>
+                <span class="rom-spec-sha">SHA-1: ab8f6bfe0ccdaf41188cd015c8c74c314d02296a</span>
+              </li>
+            </ul>
+
+            <div class="side-pipeline">
+              <h4 data-i18n="side_flow_title">Local Packaging Pipeline</h4>
+              <ol class="side-flow-list">
+                <li data-i18n="side_flow_1">Verifies cartridge header &amp; clean SHA-1 in your browser.</li>
+                <li data-i18n="side_flow_2">Extracts assets &amp; rebuilds 3D scenery and UI inside Pyodide WASM.</li>
+                <li data-i18n="side_flow_3">Outputs a signed-ready pokefirered.vpk ready for VitaShell.</li>
+              </ol>
+            </div>
+
+            <p class="privacy-note" data-i18n="side_privacy">
+              Zero Nintendo assets are hosted or transmitted. Your cartridge bytes stay strictly inside a local WebAssembly worker and are cleared from memory once your VPK finishes.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section section-elevated">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="feat_kicker">KANTO &amp; SEVII · 3D &amp; GAMEPLAY FEATURES</span>
+          <h2 class="section-title" data-i18n="feat_title">Kanto Reimagined for PlayStation Vita</h2>
+          <p class="section-desc" data-i18n="feat_desc">
+            A native PS Vita port combining the Kanto 3D world, rooms, Mega Evolutions, and expanded Pokédex from Pokemon-FireRed-3DS with HD-2D visuals and a native 960×544 touch interface.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2L3 7l9 5 9-5-9-5z"></path>
+                  <path d="M3 12l9 5 9-5"></path>
+                  <path d="M3 17l9 5 9-5"></path>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_1_tag">3D VOXEL · MULTI-CORE</span>
+            </div>
+            <h3 data-i18n="feat_1_title">Live 3D Voxel Overworld</h3>
+            <p data-i18n="feat_1_desc">
+              Real-time 3D relief, buildings, water reflections, and asynchronous chunk streaming across three CPU cores with 30/60 FPS or instant Classic 2D 16:9 switching.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_1_c1">30 / 60 FPS</li>
+              <li data-i18n="feat_1_c2">3D Interiors</li>
+              <li data-i18n="feat_1_c3">Classic 2D 16:9</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2"></path><path d="M12 20v2"></path>
+                  <path d="M4.93 4.93l1.41 1.41"></path><path d="M17.66 17.66l1.41 1.41"></path>
+                  <path d="M2 12h2"></path><path d="M20 12h2"></path>
+                  <path d="M6.34 17.66l-1.41 1.41"></path><path d="M19.07 4.93l-1.41 1.41"></path>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_hd2d_tag">HD-2D · CG SHADERS</span>
+            </div>
+            <h3 data-i18n="feat_hd2d_title">HD-2D Post-Processing &amp; 25° Camera</h3>
+            <p data-i18n="feat_hd2d_desc">
+              Custom vitaGL shader pipeline: tilt-shift depth of field, Kawase bloom &amp; sky bloom, sun/moon light shafts, night street lamps, swaying foliage, and 25° diorama tilt.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_hd2d_c1">Tilt-Shift DoF</li>
+              <li data-i18n="feat_hd2d_c2">Bloom &amp; Shafts</li>
+              <li data-i18n="feat_hd2d_c3">25° / 35° Camera</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_fly_tag">3D FLY · AERIAL</span>
+            </div>
+            <h3 data-i18n="feat_fly_title">3D Aerial Fly Cinematic</h3>
+            <p data-i18n="feat_fly_desc">
+              Using Fly lifts the camera above the 3D overworld through layered drifting clouds along your route with smooth terrain streaming underneath.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_fly_c1">Aerial Climb</li>
+              <li data-i18n="feat_fly_c2">Layered Clouds</li>
+              <li data-i18n="feat_fly_c3">Zero Pop-In</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+                  <line x1="6" y1="12" x2="10" y2="12"></line>
+                  <circle cx="16.5" cy="10.5" r="1"></circle>
+                  <circle cx="18.5" cy="13.5" r="1"></circle>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_2_tag">960×544 TOUCH UI</span>
+            </div>
+            <h3 data-i18n="feat_2_title">Native 16:9 Touch UI &amp; 6 Themes</h3>
+            <p data-i18n="feat_2_desc">
+              Full 16:9 touch &amp; button UI for START Hub, Party, Pokédex, Bag, PC Boxes, PokéNav, Marts, and Battle HUD with 6 hot-switchable skins including GBA Classic.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_2_c1">6 UI Themes</li>
+              <li data-i18n="feat_2_c2">Touch + Buttons</li>
+              <li data-i18n="feat_2_c3">PC &amp; Battle HUD</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <line x1="3" y1="12" x2="21" y2="12"></line>
+                  <circle cx="12" cy="12" r="3" fill="var(--surface-card)"></circle>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_3_tag">3D BATTLES · HGSS</span>
+            </div>
+            <h3 data-i18n="feat_3_title">3D Battles, Wilds &amp; Followers</h3>
+            <p data-i18n="feat_3_desc">
+              Camera glides into dynamic 3D stages built from the surrounding map, with wandering wild Pokémon using extended palettes and 419 optional HGSS followers.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_3_c1">3D Arenas</li>
+              <li data-i18n="feat_3_c2">Visible Wilds</li>
+              <li data-i18n="feat_3_c3">419 Followers</li>
+            </ul>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-head">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                </svg>
+              </div>
+              <span class="feature-tag" data-i18n="feat_qol_tag">CYCLE · AUDIO · QOL</span>
+            </div>
+            <h3 data-i18n="feat_qol_title">Day/Night, Ambient Audio &amp; QoL</h3>
+            <p data-i18n="feat_qol_desc">
+              Time-based encounters, procedural stereo ambient audio (rain, wind, caves, crickets), Physical/Special split, Infinite TMs, Fast-Forward 2×–5×, IV/EV pages, and Nuzlocke mode.
+            </p>
+            <ul class="feature-chips">
+              <li data-i18n="feat_qol_c1">Ambient Audio</li>
+              <li data-i18n="feat_qol_c2">Phys/Spec Split</li>
+              <li data-i18n="feat_qol_c3">Nuzlocke &amp; 3 Saves</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PS Vita 960x544 Capture Gallery -->
+    <section id="gallery" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="gal_kicker">GALLERY · 960×544</span>
+          <h2 class="section-title" data-i18n="gal_title">PS Vita Captures</h2>
+          <p class="section-desc" data-i18n="gal_desc">
+            Direct 960×544 captures comparing 3D HD-2D, 3D Normal, and Classic 2D modes alongside the live 3D voxel overworld and native 16:9 touch menus.
+          </p>
+        </div>
+
+        <div class="gallery-toolbar" role="group" aria-label="Capture categories">
+          <button type="button" class="filter-pill" data-gallery-filter="all" aria-pressed="true" data-i18n="gal_filter_all">All (11)</button>
+          <button type="button" class="filter-pill" data-gallery-filter="modes" aria-pressed="false" data-i18n="gal_filter_modes">Visual Modes (3)</button>
+          <button type="button" class="filter-pill" data-gallery-filter="world" aria-pressed="false" data-i18n="gal_filter_world">3D Overworld (3)</button>
+          <button type="button" class="filter-pill" data-gallery-filter="ui" aria-pressed="false" data-i18n="gal_filter_ui">Touch UI (5)</button>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="capture-figure" data-capture-cat="modes" data-capture-full="assets/web/captures/01-mode-3d-hd2d.webp" data-capture-key="gal_cap_1" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_1">3D HD-2D · Rustboro Sun &amp; DoF</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="modes" data-capture-full="assets/web/captures/02-mode-3d-normal.webp" data-capture-key="gal_cap_2" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_2">3D Normal · Rustboro Voxel City</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="modes" data-capture-full="assets/web/captures/03-mode-2d-classic.webp" data-capture-key="gal_cap_3" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_3">Classic 2D · Native 16:9 View</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="world" data-capture-full="assets/web/captures/04-world-town-water.webp" data-capture-key="gal_cap_4" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_4">25° Camera · Water &amp; Wild Tentacool</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="world" data-capture-full="assets/web/captures/05-world-route119-rain.webp" data-capture-key="gal_cap_5" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_5">Route 119 · Rain, Bridge &amp; Waterfall</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="world" data-capture-full="assets/web/captures/06-world-route102-wilds.webp" data-capture-key="gal_cap_6" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_6">Route 102 · 3D Forest &amp; Wild Torchic</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="ui" data-capture-full="assets/web/captures/07-ui-hub-route102.webp" data-capture-key="gal_cap_7" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_7">START Hub · Route 102 Overworld</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="ui" data-capture-full="assets/web/captures/08-ui-hub-rustboro.webp" data-capture-key="gal_cap_8" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_8">START Hub · Rustboro City</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-figure" data-capture-cat="ui" data-capture-full="assets/web/captures/09-ui-party.webp" data-capture-key="gal_cap_9" tabindex="0" role="button">
+            <div class="vita-capture-slot"></div>
+            <figcaption class="capture-caption">
+              <span data-i18n="gal_cap_9">Pokémon Party · Profile &amp; Moves</span>
+              <code>960×544</code>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="capture-lightbox" class="lightbox-dialog">
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" width="960" height="544" alt="">
+      </div>
+      <div class="lightbox-bar">
+        <span id="lightbox-caption" class="lightbox-caption"></span>
+        <div class="lightbox-controls">
+          <button type="button" id="lightbox-prev" class="lightbox-btn" data-i18n-aria="gal_prev" aria-label="Previous capture">←</button>
+          <button type="button" id="lightbox-next" class="lightbox-btn" data-i18n-aria="gal_next" aria-label="Next capture">→</button>
+          <button type="button" id="lightbox-close" class="lightbox-btn" data-i18n-aria="gal_close" aria-label="Close viewer">✕</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Install Guide -->
+    <section id="install" class="section section-elevated">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="inst_kicker">SETUP &amp; MEMORY CARD · PKFR00001</span>
+          <h2 class="section-title" data-i18n="inst_title">PS Vita Installation Guide</h2>
+          <p class="section-desc" data-i18n="inst_desc">
+            Requires a PS Vita on HENkaku / Ensō with VitaShell and the libshacccg.suprx shader compiler.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <ol class="steps-list">
+            <li class="step-card">
+              <div class="step-num">01</div>
+              <div>
+                <h3 data-i18n="step_1_title">Verify libshacccg.suprx</h3>
+                <p data-i18n="step_1_desc">
+                  Ensure ur0:data/libshacccg.suprx is installed on your console. If missing, run ShaRKBR33D once on your Vita before launching.
+                </p>
+              </div>
+            </li>
+
+            <li class="step-card">
+              <div class="step-num">02</div>
+              <div>
+                <h3 data-i18n="step_2_title">Transfer &amp; Install via VitaShell</h3>
+                <p data-i18n="step_2_desc">
+                  Copy pokefirered.vpk over USB or FTP in VitaShell and press Cross (✕) to install (keep Enable unsafe homebrew active in HENkaku settings).
+                </p>
+              </div>
+            </li>
+
+            <li class="step-card">
+              <div class="step-num">03</div>
+              <div>
+                <h3 data-i18n="step_3_title">Launch FireRed Vita</h3>
+                <p data-i18n="step_3_desc">
+                  Open the FireRed Vita bubble from LiveArea. Saves, configuration, and optional telemetry logs are stored in ux0:data/FRVITA/.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="tree-card">
+            <h3 data-i18n="tree_title">Memory Card Layout</h3>
+            <pre class="ux0-tree"><code><span class="hl-vita">ur0:data/</span>
+└── libshacccg.suprx          # Vita CG shader compiler
+
+<span class="hl-path">ux0:app/PKFR00001/</span>
+├── eboot.bin                 # Native PS Vita executable
+├── fireredvita.pak           # Rebuilt ROM data archive
+├── engine/abi.bin            # Data ABI lock
+├── ui2/ui_atlas.bin          # Rebuilt native UI atlas
+├── voxel/*.bin               # Precompiled 3D scenery
+└── followers/followers.pak   # Optional HGSS followers
+
+<span class="hl-path">ux0:data/FRVITA/</span>
+├── saves/pokeemerald*.sav    # 128 KB Flash saves (slots 1-3)
+├── pokeemerald.cfg           # Controls, filter &amp; 3D config
+└── settings.txt              # HD-2D, FPS, extras &amp; UI theme</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-top">
+        <picture>
+          <source data-logo-source="compact-webp" srcset="assets/web/logos/logo-compact-en.webp" type="image/webp">
+          <img class="brand-logo-compact" data-logo-img="compact" src="assets/web/logos/logo-compact-en.png" width="634" height="458" alt="EMERALD VITA compact logo with faceted Pokéball">
+        </picture>
+
+        <div class="footer-links">
+          <a href="#builder" data-i18n="nav_builder">Web Builder</a>
+          <a href="#features" data-i18n="nav_features">Features</a>
+          <a href="#gallery" data-i18n="nav_gallery">Captures</a>
+          <a href="#install" data-i18n="nav_install">Install</a>
+          <a href="https://github.com/HctrRB/pokefirered-vita" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/HctrRB/pokefirered-vita/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>
+          <a href="https://github.com/Rinnegatamante/ShaRKBR33D" target="_blank" rel="noopener noreferrer">ShaRKBR33D</a>
+        </div>
+      </div>
+
+      <p class="footer-legal" data-i18n="footer_legal">
+        Pokémon and Pokémon FireRed are trademarks and © of Nintendo, Creatures Inc., and GAME FREAK inc. Unofficial non-commercial fan port; not affiliated with or endorsed by rights holders. No ROMs, extracted game graphics, audio, or prebuilt VPKs are hosted or distributed here. Use this builder only with a backup legally dumped from your own physical cartridge; this project does not condone piracy, provides no ROM links, and generated VPKs must not be shared or redistributed. Multiplatform/Vita layer licensed under MIT; code derived from Emerald 3DS licensed under CC BY-NC-SA 4.0.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

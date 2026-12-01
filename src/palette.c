@@ -107,6 +107,7 @@ void LoadPalette(const void *src, u16 offset, u16 size)
         if (assetSize > size && assetSize <= PLTT_SIZE && assetSize % sizeof(u16) == 0)
             size = assetSize;
     }
+    src = Port_ResolveAssetPointerSized(src, size);
 #endif
     CpuCopy16(src, &gPlttBufferUnfaded[offset], size);
     CpuCopy16(src, &gPlttBufferFaded[offset], size);
