@@ -29,6 +29,7 @@ import os
 import pickle
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -45,7 +46,9 @@ MAX_TEXT = 4096
 
 ASM_LABEL = re.compile(r"^([A-Za-z_]\w*)::?[ \t]*(?:@.*)?$", re.M)
 ASM_STRING = re.compile(r'^[ \t]*\.string[ \t]+"((?:[^"\\\n]|\\.)*)"[ \t]*(?:@.*)?$', re.M)
+ASM_BRAILLE = re.compile(r'^[ \t]*\.braille[ \t]+"((?:[^"\\\n]|\\.)*)"[ \t]*(?:@.*)?$', re.M)
 C_LITERAL = re.compile(r'\b_\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)\)')
+C_COND_LITERAL = re.compile(r'\b_\(\s*#if\b')
 C_PIECE = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 # A definition starts a line or follows a ';' (some generated tables put several on one line)
 C_DEF = re.compile(r'(?:^|(?<=;))[ \t]*(?:ALIGNED\(\d+\)\s+)?(?:static\s+)?(?:ALIGNED\(\d+\)\s+)?(?:const\s+)?(?:struct\s+)?'
@@ -143,35 +146,134 @@ def strip_comments(text):
     return "".join(out)
 
 
-def asm_spans(text, cm):
-    """(start, end, label, english bytes) of each label's run of .string lines"""
-    labels = [(m.start(), m.group(1)) for m in ASM_LABEL.finditer(text)]
-    starts = [p for p, _ in labels]
-    spans, run = [], []
+def _eval_cond_directives(lines):
+    """Yield (start_off, end_off, line, active) tracking simple REVISION=1 / !BUGFIX branches."""
+    stack = []
+    pos = 0
+    for raw in lines:
+        ln = len(raw)
+        stripped = raw.split("@", 1)[0].split("//", 1)[0].strip()
+        ctrl = False
+        if re.match(r"^(?:#if|#ifdef|#ifndef|\.if)\b", stripped):
+            cond = True
+            if re.match(r"^(?:#ifdef\s+BUGFIX|#if\s+REVISION\s*==\s*0|\.if\s+REVISION\s*<\s*1)\b", stripped):
+                cond = False
+            stack.append(cond)
+            ctrl = True
+        elif stripped in ("#else", ".else"):
+            if stack:
+                stack[-1] = not stack[-1]
+            ctrl = True
+        elif stripped in ("#endif", ".endif"):
+            if stack:
+                stack.pop()
+            ctrl = True
+        active = all(stack)
+        yield pos, pos + ln, raw, ctrl, active
+        pos += ln
 
-    def flush():
+
+def asm_spans(text, cm):
+    """(start, end, label, english bytes | B'BRAILLE') of each label's active string/braille run."""
+    spans, run = [], []
+    pending_label = None
+    ctrl_prefix_start = None
+    is_braille = False
+    open_ctrl = False
+
+    def flush(end_override=None):
+        nonlocal pending_label, ctrl_prefix_start, is_braille, open_ctrl
         if not run:
             return
-        i = bisect.bisect_right(starts, run[0][0]) - 1
-        label = labels[i][1] if i >= 0 else None
-        # only the first run right under a label is that label's text
-        between = text[labels[i][0]:run[0][0]] if i >= 0 else ""
-        first = i >= 0 and not ASM_STRING.search(between) and \
-            all(l.strip() == "" or l.lstrip().startswith("@") or ASM_LABEL.match(l.strip())
-                for l in between.splitlines()[1:])
-        data = b"".join(encode(p, cm) or b"\x00\x00\x00INVALID" for _, _, p in run)
-        if b"\x00\x00\x00INVALID" in data:
-            data = None
-        spans.append((run[0][0], run[-1][1], label if first else None, data))
+        label = pending_label
+        pending_label = None
+        start_pos = ctrl_prefix_start if ctrl_prefix_start is not None else run[0][0]
+        ctrl_prefix_start = None
+        if is_braille:
+            spans.append((start_pos, end_override or run[-1][1], label, b"BRAILLE"))
+        else:
+            data = b"".join(encode(p, cm) or b"\x00\x00\x00INVALID" for _, _, p in run)
+            if b"\x00\x00\x00INVALID" in data:
+                data = None
+            spans.append((start_pos, end_override or run[-1][1], label, data))
         run.clear()
-    prev_end = None
-    for m in ASM_STRING.finditer(text):
-        if run and text[prev_end:m.start()].strip() != "":
+        is_braille = False
+        open_ctrl = False
+
+    for lo, hi, raw, ctrl, active in _eval_cond_directives(text.splitlines(keepends=True)):
+        stripped_line = raw.rstrip("\r\n")
+        if ctrl:
+            if re.match(r"^[ \t]*(?:\.if|#(?:if|ifdef|ifndef))\b", stripped_line):
+                if run:
+                    open_ctrl = True
+                elif pending_label is not None and ctrl_prefix_start is None:
+                    ctrl_prefix_start = lo
+            elif stripped_line.strip() in ("#endif", ".endif"):
+                if run and open_ctrl:
+                    flush(end_override=hi - (len(raw) - len(stripped_line)))
+                elif not run:
+                    ctrl_prefix_start = None
+            continue
+        if not active:
+            continue
+        ml = ASM_LABEL.match(stripped_line)
+        if ml:
             flush()
-        run.append((m.start(), m.end(), m.group(1)))
-        prev_end = m.end()
+            pending_label = ml.group(1)
+            ctrl_prefix_start = None
+            continue
+        ms = ASM_STRING.match(stripped_line)
+        if ms:
+            if run and is_braille:
+                flush()
+            run.append((lo, lo + len(stripped_line), ms.group(1)))
+            continue
+        mb = ASM_BRAILLE.match(stripped_line)
+        if mb:
+            if run and not is_braille:
+                flush()
+            is_braille = True
+            run.append((lo, lo + len(stripped_line), mb.group(1)))
+            continue
+        if raw.strip() != "" and not raw.lstrip().startswith("@"):
+            flush()
+            pending_label = None
+            ctrl_prefix_start = None
     flush()
     return spans
+
+
+def _extract_cond_underscore(clean, pos, cm):
+    """Extract active string pieces inside `_( #if ... #else ... #endif ... )` starting at `_`."""
+    open_p = clean.find("(", pos)
+    if open_p < 0:
+        return None
+    i, depth, n = open_p + 1, 1, len(clean)
+    while i < n and depth > 0:
+        c = clean[i]
+        if c == '"':
+            i += 1
+            while i < n and clean[i] != '"':
+                i += 2 if clean[i] == "\\" else 1
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        i += 1
+    if depth != 0:
+        return None
+    end = i
+    body = clean[open_p + 1 : end - 1]
+    data = b""
+    for _, _, raw, ctrl, active in _eval_cond_directives(body.splitlines(keepends=True)):
+        if ctrl or not active:
+            continue
+        for p in C_PIECE.findall(raw):
+            b = encode(p, cm)
+            if b is None:
+                return end, None
+            data += b
+    return end, data + b"\xff"
 
 
 def c_spans(text, cm):
@@ -180,7 +282,9 @@ def c_spans(text, cm):
     owners = [(m.start(), m.group(1), definition_end(clean, m.end())) for m in C_DEF.finditer(clean)]
     ostarts = [p for p, _, _ in owners]
     out = []
+    seen_starts = set()
     for m in C_LITERAL.finditer(clean):
+        seen_starts.add(m.start())
         i = bisect.bisect_right(ostarts, m.start()) - 1
         # Only literals inside a definition's initializer can become a {0x..} byte list; one passed
         # to a function (or anywhere else) gets no owner and stays English.
@@ -193,6 +297,17 @@ def c_spans(text, cm):
                 break
             data += b
         out.append((m.start(), m.end(), owner, None if data is None else data + b"\xff"))
+    for m in C_COND_LITERAL.finditer(clean):
+        if m.start() in seen_starts:
+            continue
+        res = _extract_cond_underscore(clean, m.start(), cm)
+        if res is None:
+            continue
+        end, data = res
+        i = bisect.bisect_right(ostarts, m.start()) - 1
+        owner = owners[i][1] if i >= 0 and m.start() < owners[i][2] else None
+        out.append((m.start(), end, owner, data))
+    out.sort(key=lambda item: item[0])
     return out
 
 
@@ -345,7 +460,7 @@ def text_graphics(m, mapper, en, other):
                 continue
             text = open(os.path.join(dirpath, name), encoding="utf-8").read()
             for sym, rel in INCBIN.findall(text):
-                if rel in seen or sym not in syms or not rel.startswith("graphics/"):
+                if rel in seen or sym not in syms or not rel.startswith(("graphics/", "data/")):
                     continue
                 seen.add(rel)
                 off, size = syms[sym][0], syms[sym][1]
@@ -358,8 +473,14 @@ def text_graphics(m, mapper, en, other):
                 mine = open(path, "rb").read()
                 if rel.endswith(".lz"):
                     e, o, f = lz77(en, off), lz77(other, at), lz77(mine, 0)
-                    if not e or not o or not f or f[0] != e[0] or len(o[0]) != len(e[0]) or o[0] == e[0]:
+                    if not e or not o or not f or f[0] != e[0] or o[0] == e[0]:
                         continue
+                    if len(o[0]) != len(e[0]):
+                        # Variable-size localized tile/tilemap assets (e.g. the_end, bonuses, dept store)
+                        if m.how[off] != "leaf" or not rel.endswith((".4bpp.lz", ".bin.lz")):
+                            continue
+                        if not (len(e[0]) // 3 <= len(o[0]) <= max(len(e[0]) * 4, len(e[0]) + 4096)):
+                            continue
                     out.append([rel, at, o[1]])
                 else:
                     n = len(mine)
@@ -370,6 +491,40 @@ def text_graphics(m, mapper, en, other):
                         continue        # mostly different: more likely a misplacement than text
                     out.append([rel, at, n])
     return sorted(out)
+
+
+def easy_chat_letters(m, other):
+    """[symbol, offset, numWords] for sEasyChatWordsByLetter_{Others,A..Z} in the other ROM."""
+    syms = {s[3]: s for s in m.syms}
+    sym = "sEasyChatWordsByLetterPointers"
+    if sym not in syms or syms[sym][0] not in m.placed:
+        return []
+    at = m.placed[syms[sym][0]]
+    letters = ["Others"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+    out = []
+    for i, suffix in enumerate(letters):
+        ptr, num = struct.unpack_from("<II", other, at + i * 8)
+        off = ptr - 0x08000000
+        if not (0 <= off < off + num * 2 <= len(other)) or not (1 <= num <= 512):
+            return []
+        out.append([f"sEasyChatWordsByLetter_{suffix}", off, num])
+    return out
+
+
+def trainer_tower_floors(m, en, other):
+    """[symbol, offset, size] for each sTrainerTowerFloor_* struct in src/trainer_tower_sets.c."""
+    FLOOR_SIZE = 992
+    out = []
+    for off, size, t, name, bind in sorted(m.syms, key=lambda s: s[0]):
+        if not name.startswith("sTrainerTowerFloor_") or size != FLOOR_SIZE:
+            continue
+        if off not in m.placed:
+            continue
+        at = m.placed[off]
+        if not (0 <= at <= len(other) - FLOOR_SIZE):
+            continue
+        out.append([name, at, FLOOR_SIZE])
+    return out
 
 
 def id_lists(m, en, other):
@@ -451,6 +606,8 @@ def main():
     files, unmapped, why_count = {}, [], Counter()
     per_file = {}
     for rel in rels:
+        if rel == "src/trainer_tower_sets.c":
+            continue
         text = sources[rel]
         is_asm = rel.endswith((".inc", ".s"))
         spans = asm_spans(text, cm) if is_asm else c_spans(text, cm)
@@ -459,13 +616,17 @@ def main():
         edits, cursor = [], defaultdict(int)
         for start, end, owner, data in spans:
             why = None
+            is_braille = (data == b"BRAILLE")
             if data is None:
                 why = "encoding"
             elif owner is None or owner not in syms:
                 why = "no-symbol"
             else:
                 base, size = syms[owner]
-                if is_asm:
+                if is_braille:
+                    addr = base if en[base + size - 1:base + size] == b"\xff" else None
+                    data = en[base:base + size] if addr is not None else None
+                elif is_asm:
                     addr = base if en[base:base + len(data)] == data else None
                 else:
                     lo = base + cursor[owner]
@@ -478,13 +639,15 @@ def main():
                 else:
                     at, how = mp.to_other(addr)
                     n = other_string(other, at)
+                    lo_ratio = 0.25 if how in ("leaf", "chain") else 0.4
+                    hi_ratio = 3.5 if how in ("leaf", "chain") else 3.0
                     if n is None:
                         why = how if at is None else "no-terminator"
-                    elif placeholders(other[at:at + n]) - placeholders(data):
+                    elif not is_braille and (placeholders(other[at:at + n]) - placeholders(data)):
                         # The other ROM's text asks for a buffer ({STR_VAR_n}, {PLAYER}...) that
                         # its own code fills but the English code does not
                         why = "placeholders"
-                    elif len(data) > 12 and not 0.4 < n / len(data) < 3.0:
+                    elif len(data) > 12 and not (lo_ratio <= n / len(data) <= hi_ratio):
                         why = "length"        # almost certainly another string: keep English
                     else:
                         edits.append([start, end, at, n, "asm" if is_asm else "c"])
@@ -503,6 +666,8 @@ def main():
                     "offsets, no game text. Method derived from Emerald 3DS's locale tools (CC BY-NC-SA 4.0, NOTICE.md).",
         "version": 1, "romSha1": lang["romSha1"], "sourceCommit": head,
         "files": files, "graphics": text_graphics(m, mp, en, other), "idLists": id_lists(m, en, other),
+        "easyChatLetters": easy_chat_letters(m, other),
+        "floors": trainer_tower_floors(m, en, other),
         "unmapped": unmapped,
     }
     out = os.path.join(HERE, opts.locale, "manifest.json.gz")

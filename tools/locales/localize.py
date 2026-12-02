@@ -40,11 +40,14 @@ SKIP_TOP = {".git", ".trail", ".claude", "logs", "releases", "voxelgen", "rom es
 SKIP_PREFIX = ("build", "cmake-build")
 # Easy Chat's move and species groups: bare ID lists in the alphabetical order of their names
 ID_LISTS = (
-    ("gEasyChatGroup_Move1", "src/data/easy_chat/easy_chat_group_move_1.h", "include/constants/moves.h"),
-    ("gEasyChatGroup_Move2", "src/data/easy_chat/easy_chat_group_move_2.h", "include/constants/moves.h"),
-    ("gEasyChatGroup_Pokemon", "src/data/easy_chat/easy_chat_group_pokemon.h", "include/constants/species.h"),
-    ("gEasyChatGroup_Pokemon2", "src/data/easy_chat/easy_chat_group_pokemon2.h", "include/constants/species.h"),
+    ("sEasyChatGroup_Move1", "src/data/easy_chat/easy_chat_group_move_1.h", "include/constants/moves.h"),
+    ("sEasyChatGroup_Move2", "src/data/easy_chat/easy_chat_group_move_2.h", "include/constants/moves.h"),
+    ("sEasyChatGroup_Pokemon", "src/data/easy_chat/easy_chat_group_pokemon.h", "include/constants/species.h"),
+    ("sEasyChatGroup_Pokemon2", "src/data/easy_chat/easy_chat_group_pokemon2.h", "include/constants/species.h"),
 )
+FLOOR_SIZE = 992  # sizeof(struct TrainerTowerFloor) on GBA and PS Vita
+TRAINER_TOWER_FILE = "src/trainer_tower_sets.c"
+EASY_CHAT_LETTERS_FILE = "src/data/easy_chat/easy_chat_words_by_letter.h"
 
 
 def apply_patches(tree, patches, only=None):
@@ -141,6 +144,71 @@ def id_list(text, constants, rom, offset, size, name):
     return re.sub(r"^([ \t]*)(?:MOVE|SPECIES)_\w+,[ \t]*$", lambda m: m.group(1) + next(order) + ",", text, flags=re.M)
 
 
+def _skip_initializer_end(text, open_brace_end):
+    """Return index of '}' closing the C initializer block starting after '{'."""
+    i, depth, n = open_brace_end, 1, len(text)
+    while i < n and depth > 0:
+        c = text[i]
+        if c == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        i += 1
+    if depth != 0 or i >= n or text[i] != ";":
+        raise ValueError("unterminated C initializer")
+    return i  # index of ';'
+
+
+def easy_chat_letters(text, rom, entries):
+    """Replace Easy Chat by-letter word ID arrays and pointer counts from the ROM."""
+    for name, offset, num in entries:
+        size = num * 2
+        if num <= 0 or not 0 <= offset < offset + size <= len(rom):
+            raise ValueError("Easy Chat letter list " + name)
+        m = re.search(r"static const u16 " + re.escape(name) + r"\[\]\s*=\s*\{", text)
+        if m is None:
+            raise ValueError("missing Easy Chat letter array " + name)
+        semi = _skip_initializer_end(text, m.end())
+        vals = ",".join("0x%04X" % w for w in struct.unpack_from("<%dH" % num, rom, offset))
+        text = text[:m.end()] + vals + "};" + text[semi + 1:]
+        text, count = re.subn(
+            r"(\.words\s*=\s*" + re.escape(name) + r"\s*,\s*\.numWords\s*=\s*)\d+",
+            lambda mm, n=num: f"{mm.group(1)}{n}",
+            text,
+            count=1,
+        )
+        if count != 1:
+            raise ValueError("missing Easy Chat pointer count for " + name)
+    return text
+
+
+def trainer_tower_floors(text, rom, entries):
+    """Replace Trainer Tower floor structs verbatim from the ROM."""
+    assert_added = False
+    for name, offset, size in entries:
+        if size != FLOOR_SIZE or not 0 <= offset <= len(rom) - size:
+            raise ValueError("Trainer Tower floor " + name)
+        m = re.search(r"static const struct TrainerTowerFloor " + re.escape(name) + r"\s*=\s*\{", text)
+        if m is None:
+            raise ValueError("missing Trainer Tower floor " + name)
+        semi = _skip_initializer_end(text, m.end())
+        prefix = ""
+        if not assert_added:
+            prefix = f'_Static_assert(sizeof(struct TrainerTowerFloor) == {FLOOR_SIZE}, "TrainerTowerFloor differs from the ROM\'s");\n'
+            assert_added = True
+        new = (
+            f"{prefix}static const union {{ u8 raw[{size}]; struct TrainerTowerFloor floor; }} "
+            f"{name}_Rom __attribute__((aligned(4))) = {{ .raw = {{{encoded(rom[offset:offset + size])}}} }};\n"
+            f"#define {name} ({name}_Rom.floor)"
+        )
+        text = text[:m.start()] + new + text[semi + 1:]
+    return text
+
+
 def sync(stage, owned):
     """Copies the repository into the staging tree, file by file when size or time differ"""
     copied = 0
@@ -192,6 +260,10 @@ def stage(locale, rom_path, stage_dir):
 
     texts = set(manifest["files"]) | patched_files(patches)
     texts |= {rel for _, rel, _, _, _ in manifest.get("idLists", [])}
+    if manifest.get("easyChatLetters"):
+        texts.add(EASY_CHAT_LETTERS_FILE)
+    if manifest.get("floors"):
+        texts.add(TRAINER_TOWER_FILE)
     graphics = {}
     for rel, offset, size in manifest.get("graphics", []):
         # Padded to 4 bytes as gbagfx pads its .lz output: INCBIN_U32 reads them as words
@@ -235,6 +307,10 @@ def stage(locale, rom_path, stage_dir):
     for name, rel, constants, offset, size in manifest.get("idLists", []):
         consts = open(os.path.join(ROOT, constants), encoding="utf-8").read()
         out[rel] = id_list(out[rel], consts, rom, offset, size, name)
+    if manifest.get("easyChatLetters"):
+        out[EASY_CHAT_LETTERS_FILE] = easy_chat_letters(out[EASY_CHAT_LETTERS_FILE], rom, manifest["easyChatLetters"])
+    if manifest.get("floors"):
+        out[TRAINER_TOWER_FILE] = trainer_tower_floors(out[TRAINER_TOWER_FILE], rom, manifest["floors"])
 
     written = sum(write_if_changed(stage_dir, rel, data) for rel, data in out.items())
     written += sum(write_if_changed(stage_dir, rel, data) for rel, data in graphics.items())

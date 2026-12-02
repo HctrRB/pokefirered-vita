@@ -45,6 +45,10 @@ export const DICTIONARY = Object.freeze({
     payload_custom: "Custom payload loaded ({name})",
     payload_missing: "No hosted payload found on this origin — load FireRedVita-WebPayload.zip manually.",
     payload_load_btn: "Load Payload .zip",
+    release_label: "CURRENT GAME RELEASE",
+    release_syncing: "Synced with GitHub Releases",
+    release_synced: "GitHub Release · EN + ES",
+    release_btn: "View Release ↗",
 
     drop_title: "Drop your Pokémon FireRed .gba or .zip here",
     drop_sub: "Or click to browse · Clean 16 MB BPRE (USA/Europe) or BPRS (Spain)",
@@ -212,6 +216,10 @@ export const DICTIONARY = Object.freeze({
     payload_custom: "Paquete manual cargado ({name})",
     payload_missing: "No hay paquete base alojado en este origen — carga FireRedVita-WebPayload.zip manualmente.",
     payload_load_btn: "Cargar Payload .zip",
+    release_label: "VERSIÓN ACTUAL DEL JUEGO",
+    release_syncing: "Sincronizado con GitHub Releases",
+    release_synced: "Release en GitHub · EN + ES",
+    release_btn: "Ver Release ↗",
 
     drop_title: "Arrastra aquí tu ROM .gba o .zip de Pokémon Rojo Fuego",
     drop_sub: "O haz clic para elegir archivo · Volcado limpio de 16 MB BPRS (España) o BPRE (EE. UU./Europa)",

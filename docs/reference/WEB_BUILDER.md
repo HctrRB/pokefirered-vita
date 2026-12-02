@@ -79,16 +79,18 @@ The static site in `web/` runs completely client-side with zero backend:
 |---|---|
 | `web/index.html`, `web/css/app.css`, `web/css/design-system.css` | Bilingual (`EN` / `ES`) responsive landing page, FireRed volcanic dark theme, 960x544 capture slots and VPK builder UI |
 | `web/js/i18n.js` | English and Spanish UI strings kept in strict key parity (`builder/tests/test_web.py`) |
-| `web/js/rom-check.js` | Client-side ROM validation (size, header code, SHA-1 for `BPRE` / `BPRS`) |
-| `web/js/app.js` | Fetches `./web-manifest.json` and `./FireRedVita-WebPayload.zip` (with manual ZIP fallback), drives worker progress and triggers VPK download |
+| `web/js/rom-check.js` | Client-side ROM validation (size, header code, SHA-1 for `BPRE` / `BPRS`) and manual payload `readPayloadManifest` inspection |
+| `web/js/app.js` | Syncs the live GitHub Release badge (`#release-panel`), fetches `./web-manifest.json` and `./FireRedVita-WebPayload.zip` (with manual ZIP fallback), drives worker progress and triggers VPK download |
 | `web/js/builder-worker.js` | Dedicated Web Worker: loads Pyodide + `lzma`, verifies every payload entry against `web-manifest.json`, prefetches pinned HGSS follower sprites over HTTPS with SHA-256 checks, and runs `pokefirered_vita_builder.web.run_web_build` |
 | `builder/pokefirered_vita_builder/` | Pure-Python builder (`web.py`, `build.py`, `recipe.py`, `precompiled.py`, `pak.py`, `ui_atlas.py`, `vtree.py`, `followers.py`, `webmanifest.py`, `rom.py`) |
 | `tools/vita_pak/serve_web.py` | Local development server exposing `web/` alongside `dist/web-manifest.json` and `dist/FireRedVita-WebPayload.zip` on one origin |
-| `builder/tests/test_web.py` | Unit, frontend i18n/CSS contract, LiveArea PNG and native-VPK parity tests |
+| `builder/tests/test_web.py` | Unit, frontend i18n/CSS contract, LiveArea PNG and EN/ES native-VPK parity tests |
 
 ## 4. GitHub Pages deployment (`.github/workflows/pages.yml`)
 
 `.github/workflows/pages.yml` stages `web/` into `_site/`, downloads `FireRedVita-WebPayload.zip`
-and `web-manifest.json` from a GitHub Release (`gh release download`), validates every file hash
-against `web-manifest.json`, and publishes `_site/` to GitHub Pages so `app.js` fetches the payload
-same-origin without CORS redirects.
+and `web-manifest.json` from the latest non-draft, non-prerelease GitHub Release targeting
+`main` (or an explicit manual dispatch release tag), validates every file hash against
+`web-manifest.json`, and publishes `_site/` to GitHub Pages automatically on `push` to `main` and
+on `release` events (`published` / `edited`) so `app.js` fetches the payload same-origin without
+CORS redirects.

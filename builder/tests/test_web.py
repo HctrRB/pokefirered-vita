@@ -185,29 +185,42 @@ class BuilderUnitTests(unittest.TestCase):
 
 
 class NativeParityTests(unittest.TestCase):
-    @unittest.skipUnless(DIST_ZIP.is_file() and ROM_EN_V11.is_file() and (BUILD_EN / "pokefirered.vpk").is_file(),
-                         "Requires dist/FireRedVita-WebPayload.zip, local EN v1.1 ROM, and build-vita/pokefirered.vpk")
-    def test_en_web_build_parity_with_native(self) -> None:
+    def _assert_web_parity_with_native(self, rom_path: Path, build_dir: Path, locale: str = "en") -> None:
         with tempfile.TemporaryDirectory() as td:
             out_vpk = Path(td) / "pokefirered.vpk"
-            raw_json = web.run_web_build(ROM_EN_V11, DIST_ZIP, out_vpk, fetch_followers=False)
+            raw_json = web.run_web_build(rom_path, DIST_ZIP, out_vpk, fetch_followers=False)
             resp = json.loads(raw_json)
             self.assertTrue(resp["ok"], resp)
 
-            with zipfile.ZipFile(BUILD_EN / "pokefirered.vpk", "r") as nat, zipfile.ZipFile(out_vpk, "r") as built:
+            with zipfile.ZipFile(build_dir / "pokefirered.vpk", "r") as nat, zipfile.ZipFile(out_vpk, "r") as built:
                 nat_names = {n for n in nat.namelist() if n != "followers/followers.pak"}
                 built_names = set(built.namelist())
                 self.assertEqual(built_names, nat_names)
                 for name in sorted(nat_names):
                     # Local developer overrides in vita/sce_sys_custom/ are intentionally excluded from WebPayload.
                     if name.startswith("sce_sys/") and (ROOT / "vita" / "sce_sys_custom" / name[len("sce_sys/"):]).is_file():
-                        self.assertEqual(built.read(name), (ROOT / "vita" / name).read_bytes(), name)
+                        base = ROOT / "vita" / name
+                        if locale == "es" and name == "sce_sys/livearea/contents/startup.png":
+                            es_base = ROOT / "vita" / "sce_sys" / "livearea" / "contents" / "startup_es.png"
+                            if es_base.is_file():
+                                base = es_base
+                        self.assertEqual(built.read(name), base.read_bytes(), name)
                         continue
                     self.assertEqual(
                         built.read(name),
                         nat.read(name),
                         f"Byte mismatch vs native VPK on {name}",
                     )
+
+    @unittest.skipUnless(DIST_ZIP.is_file() and ROM_EN_V11.is_file() and (BUILD_EN / "pokefirered.vpk").is_file(),
+                         "Requires dist/FireRedVita-WebPayload.zip, local EN v1.1 ROM, and build-vita/pokefirered.vpk")
+    def test_en_web_build_parity_with_native(self) -> None:
+        self._assert_web_parity_with_native(ROM_EN_V11, BUILD_EN, locale="en")
+
+    @unittest.skipUnless(DIST_ZIP.is_file() and ROM_ES.is_file() and (BUILD_ES / "pokefirered.vpk").is_file(),
+                         "Requires dist/FireRedVita-WebPayload.zip, local ES ROM, and build-vita-es/pokefirered.vpk")
+    def test_es_web_build_parity_with_native(self) -> None:
+        self._assert_web_parity_with_native(ROM_ES, BUILD_ES, locale="es")
 
 
 class WebFrontendTests(unittest.TestCase):

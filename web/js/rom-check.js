@@ -69,7 +69,7 @@ async function inflateRaw(compressed) {
   return new Uint8Array(ab);
 }
 
-async function extractSingleRomFromZip(zipBytes) {
+async function extractSingleEntry(zipBytes, entryName = null) {
   const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
   const minEocd = zipBytes.byteLength - 22;
   const maxCommentScan = Math.max(0, zipBytes.byteLength - 65557);
@@ -92,7 +92,7 @@ async function extractSingleRomFromZip(zipBytes) {
   const totalEntries = view.getUint16(eocdOffset + 10, true);
   const cdOffset = view.getUint32(eocdOffset + 16, true);
   const decoder = new TextDecoder("utf-8");
-  const romCandidates = [];
+  const candidates = [];
 
   let cursor = cdOffset;
   for (let i = 0; i < totalEntries && cursor + 46 <= zipBytes.byteLength; i += 1) {
@@ -108,23 +108,29 @@ async function extractSingleRomFromZip(zipBytes) {
     const localOff = view.getUint32(cursor + 42, true);
     const name = decoder.decode(zipBytes.subarray(cursor + 46, cursor + 46 + nameLen));
     const lower = name.toLowerCase();
-    if (!name.endsWith("/") && (lower.endsWith(".gba") || lower.endsWith(".agb") || lower.endsWith(".bin"))) {
-      romCandidates.push({ name, method, compSize, uncompSize, localOff });
+    if (
+      entryName
+        ? name === entryName
+        : !name.endsWith("/") && (lower.endsWith(".gba") || lower.endsWith(".agb") || lower.endsWith(".bin"))
+    ) {
+      candidates.push({ name, method, compSize, uncompSize, localOff });
     }
     cursor += 46 + nameLen + extraLen + commentLen;
   }
 
-  if (romCandidates.length !== 1) {
+  if (candidates.length !== 1) {
     return {
       ok: false,
       code: "rom_zip_contents",
-      message: "The ZIP file must contain exactly one .gba file.",
-      hint: `Found ${romCandidates.length} ROM candidate(s) inside the archive.`
+      message: entryName
+        ? `The ZIP archive must contain ${entryName}.`
+        : "The ZIP file must contain exactly one .gba file.",
+      hint: `Found ${candidates.length} matching candidate(s) inside the archive.`
     };
   }
 
-  const target = romCandidates[0];
-  if (target.uncompSize > ROM_SIZE) {
+  const target = candidates[0];
+  if (!entryName && target.uncompSize > ROM_SIZE) {
     return {
       ok: false,
       code: "rom_too_large",
@@ -162,6 +168,18 @@ async function extractSingleRomFromZip(zipBytes) {
   };
 }
 
+export async function readPayloadManifest(buffer) {
+  const entry = await extractSingleEntry(new Uint8Array(buffer), "web-manifest.json");
+  if (!entry.ok) {
+    throw new Error("Missing or unreadable web-manifest.json inside FireRedVita-WebPayload.zip.");
+  }
+  const manifest = JSON.parse(new TextDecoder().decode(entry.bytes));
+  if (!manifest || manifest.kind !== "fireredvita-web-payload") {
+    throw new Error("Invalid FireRed Vita web payload manifest.");
+  }
+  return manifest;
+}
+
 export async function inspectRomFile(file, allowedSha1s = null) {
   const rawBuffer = await file.arrayBuffer();
   const rawBytes = new Uint8Array(rawBuffer);
@@ -169,7 +187,7 @@ export async function inspectRomFile(file, allowedSha1s = null) {
 
   let romBytes = rawBytes;
   if (isZip) {
-    const unzipped = await extractSingleRomFromZip(rawBytes);
+    const unzipped = await extractSingleEntry(rawBytes);
     if (!unzipped.ok) {
       return unzipped;
     }

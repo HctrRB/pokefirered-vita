@@ -50,6 +50,8 @@ fi
 # (build_vita.ps1 -UiOnly) builds the translated native UI over the English game text instead: a
 # development build for checking the UI on hardware before the game text is staged.
 SRC_DIR="$SCRIPT_DIR"
+ROM_CMAKE_ARGS=()
+ATLAS_ROOT_ARGS=()
 PYTHON=python3; command -v python3 >/dev/null || PYTHON=python
 TEXT_SOURCE="$("$PYTHON" -c "import json,sys; print(next((l['source'] for l in json.load(open('tools/locales/languages.json', encoding='utf-8'))['languages'] if l['code'] == sys.argv[1]), 'unknown'))" "$VITA_LOCALE")"
 if [ "$TEXT_SOURCE" = "unknown" ]; then
@@ -67,6 +69,8 @@ if [ "$TEXT_SOURCE" = "rom" ]; then
         "$PYTHON" tools/locales/localize.py --locale "$VITA_LOCALE" --rom "$VITA_ROM" --stage "$BUILD_DIR/stage"
         SRC_DIR="$SCRIPT_DIR/$BUILD_DIR/stage"
         EXTRA_CMAKE_ARGS="${EXTRA_CMAKE_ARGS:-} -DVITA_DOC_CHECK=OFF"
+        ROM_CMAKE_ARGS=("-DVITA_ROM_PATH=$VITA_ROM")
+        ATLAS_ROOT_ARGS=(--root "$SRC_DIR")
     fi
 fi
 
@@ -81,7 +85,7 @@ if [ "$VITA_LOCALE" != "en" ]; then
         exit 1
     fi
     mkdir -p "$BUILD_DIR/ui2"
-    "$PYPIL" tools/ui2/build_atlas.py --locale "$VITA_LOCALE" --out "$BUILD_DIR/ui2/ui_atlas.bin"
+    "$PYPIL" tools/ui2/build_atlas.py --locale "$VITA_LOCALE" --out "$BUILD_DIR/ui2/ui_atlas.bin" "${ATLAS_ROOT_ARGS[@]}"
 fi
 
 # Drop stale CMake cache if created from a different source tree (checkout path or staging tree).
@@ -98,6 +102,7 @@ cmake -S "$SRC_DIR" -B "$BUILD_DIR" \
     -DCMAKE_BUILD_TYPE=Release \
     -DVITA_LOCALE="$VITA_LOCALE" \
     -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" \
+    "${ROM_CMAKE_ARGS[@]}" \
     ${EXTRA_CMAKE_ARGS:-}
 
 JOBS="$(nproc 2>/dev/null || echo 4)"

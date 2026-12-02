@@ -4,10 +4,13 @@
  */
 
 import { applyLanguage, detectInitialLang, t } from "./i18n.js";
-import { inspectRomFile } from "./rom-check.js";
+import { inspectRomFile, readPayloadManifest } from "./rom-check.js";
 
 const DEFAULT_MANIFEST_URL = "./web-manifest.json";
 const DEFAULT_PAYLOAD_URL = "./FireRedVita-WebPayload.zip";
+const GITHUB_RELEASES_BASE = "https://github.com/HctrRB/pokefirered-vita/releases";
+const GITHUB_LATEST_API = "https://api.github.com/repos/HctrRB/pokefirered-vita/releases/latest";
+const GITHUB_RELEASES_API = "https://api.github.com/repos/HctrRB/pokefirered-vita/releases?per_page=10";
 const STAGE_ORDER = Object.freeze(["rom", "data", "scenery", "verify"]);
 const HERO_PREVIEW_MODES = Object.freeze({
   hd2d: {
@@ -26,8 +29,8 @@ const HERO_PREVIEW_MODES = Object.freeze({
     capKey: "gal_cap_3"
   },
   ui: {
-    webp: "assets/web/captures/07-ui-hub-route102.webp",
-    jpg: "assets/web/captures/07-ui-hub-route102.jpg",
+    webp: "assets/web/captures/07-ui-hub-route1.webp",
+    jpg: "assets/web/captures/07-ui-hub-route1.jpg",
     capKey: "gal_cap_7"
   }
 });
@@ -35,6 +38,8 @@ const HERO_PREVIEW_MODES = Object.freeze({
 const state = {
   lang: "en",
   manifest: null,
+  releaseVersion: null,
+  releaseUrl: null,
   payloadBuffer: null,
   payloadSourceLabel: null,
   payloadReady: false,
@@ -54,6 +59,9 @@ const els = {
   heroPreviewWebp: document.getElementById("hero-preview-webp"),
   heroPreviewImg: document.getElementById("hero-preview-img"),
   heroShowcaseCaption: document.getElementById("hero-showcase-caption"),
+  releaseVersionBadge: document.getElementById("release-version-badge"),
+  releaseSyncNote: document.getElementById("release-sync-note"),
+  releaseLinkBtn: document.getElementById("release-link-btn"),
   payloadDot: document.getElementById("payload-dot"),
   payloadText: document.getElementById("payload-status-text"),
   payloadBtn: document.getElementById("payload-load-btn"),
@@ -136,6 +144,60 @@ function allowedSha1sFromManifest(manifest) {
   return out.length > 0 ? out : null;
 }
 
+function releaseTagUrl(version) {
+  if (typeof version === "string") {
+    const clean = version.trim();
+    if (/^v?\d+\.\d+[0-9A-Za-z._-]*$/.test(clean)) {
+      return `${GITHUB_RELEASES_BASE}/tag/${encodeURIComponent(clean)}`;
+    }
+  }
+  return `${GITHUB_RELEASES_BASE}/latest`;
+}
+
+function refreshReleasePanel() {
+  if (!els.releaseVersionBadge || !els.releaseLinkBtn) {
+    return;
+  }
+  const version = state.releaseVersion || (state.manifest && state.manifest.version) || null;
+  els.releaseVersionBadge.textContent = version || "—";
+  els.releaseLinkBtn.setAttribute("href", state.releaseUrl || releaseTagUrl(version));
+  if (els.releaseSyncNote) {
+    els.releaseSyncNote.textContent = t(state.lang, version ? "release_synced" : "release_syncing");
+  }
+}
+
+async function probeLatestGitHubRelease() {
+  const headers = { Accept: "application/vnd.github+json" };
+  try {
+    let data = null;
+    const resp = await fetch(GITHUB_LATEST_API, { headers, cache: "no-cache" });
+    if (resp.ok) {
+      data = await resp.json();
+    } else {
+      const listResp = await fetch(GITHUB_RELEASES_API, { headers, cache: "no-cache" });
+      if (listResp.ok) {
+        const list = await listResp.json();
+        if (Array.isArray(list)) {
+          data =
+            list.find((r) => r && !r.draft && !r.prerelease && r.target_commitish === "main") ||
+            list.find((r) => r && !r.draft) ||
+            null;
+        }
+      }
+    }
+    if (data && typeof data.tag_name === "string" && data.tag_name.trim()) {
+      state.releaseVersion = data.tag_name.trim();
+      state.releaseUrl =
+        typeof data.html_url === "string" && data.html_url.startsWith("https://github.com/")
+          ? data.html_url
+          : releaseTagUrl(state.releaseVersion);
+      refreshReleasePanel();
+    }
+  } catch (_err) {
+    // Keep fallback releases/latest link when offline or rate-limited.
+  }
+}
+
 function refreshPayloadBar() {
   if (state.payloadBuffer && state.payloadSourceLabel) {
     els.payloadDot.className = "status-dot";
@@ -196,12 +258,18 @@ async function probeHostedManifest() {
       state.payloadReady = false;
       refreshPayloadBar();
       refreshBuildButton();
+      refreshReleasePanel();
+      probeLatestGitHubRelease();
       return;
     }
     const json = await resp.json();
-    if (json && json.kind === "emeraldvita-web-payload") {
+    if (json && json.kind === "fireredvita-web-payload") {
       state.manifest = json;
       state.payloadReady = true;
+      if (typeof json.version === "string" && json.version.trim()) {
+        state.releaseVersion = json.version.trim();
+        state.releaseUrl = releaseTagUrl(state.releaseVersion);
+      }
     } else {
       state.payloadReady = false;
     }
@@ -210,6 +278,8 @@ async function probeHostedManifest() {
   }
   refreshPayloadBar();
   refreshBuildButton();
+  refreshReleasePanel();
+  probeLatestGitHubRelease();
 }
 
 async function handlePayloadFile(file) {
@@ -217,10 +287,27 @@ async function handlePayloadFile(file) {
     return;
   }
   clearError();
-  const ab = await file.arrayBuffer();
-  state.payloadBuffer = ab;
-  state.payloadSourceLabel = file.name;
-  state.payloadReady = true;
+  try {
+    const ab = await file.arrayBuffer();
+    const manifest = await readPayloadManifest(ab);
+    state.payloadBuffer = ab;
+    state.manifest = manifest;
+    state.payloadSourceLabel = file.name;
+    state.payloadReady = true;
+    if (typeof manifest.version === "string" && manifest.version.trim() && !state.releaseVersion) {
+      state.releaseVersion = manifest.version.trim();
+      state.releaseUrl = releaseTagUrl(state.releaseVersion);
+    }
+    const allowed = allowedSha1sFromManifest(manifest);
+    if (state.romInfo && allowed && !allowed.includes(state.romInfo.sha1)) {
+      state.romInfo = null;
+      els.dropzone.classList.remove("valid");
+      refreshRomBadge();
+    }
+  } catch (err) {
+    showError("err_build_failed_title", err instanceof Error ? err.message : String(err));
+  }
+  refreshReleasePanel();
   refreshPayloadBar();
   refreshBuildButton();
 }
@@ -259,6 +346,9 @@ async function handleRomSelection(file) {
 
 async function fetchPayloadBufferIfNeeded() {
   if (state.payloadBuffer) {
+    if (!state.manifest) {
+      state.manifest = await readPayloadManifest(state.payloadBuffer);
+    }
     return state.payloadBuffer.slice(0);
   }
   els.progressLabel.textContent = "Downloading FireRedVita-WebPayload.zip…";
@@ -267,6 +357,9 @@ async function fetchPayloadBufferIfNeeded() {
     throw new Error(`Could not fetch ${DEFAULT_PAYLOAD_URL} (HTTP ${resp.status}).`);
   }
   const ab = await resp.arrayBuffer();
+  if (!state.manifest) {
+    state.manifest = await readPayloadManifest(ab);
+  }
   state.payloadBuffer = ab;
   return ab.slice(0);
 }
@@ -581,6 +674,7 @@ function bindEvents() {
       const targetLang = btn.getAttribute("data-lang-btn") || "en";
       applyLanguage(targetLang, (nextLang) => {
         state.lang = nextLang;
+        refreshReleasePanel();
         refreshPayloadBar();
         refreshRomBadge();
         refreshBuildButton();
@@ -655,6 +749,7 @@ function init() {
   state.lang = applyLanguage(detectInitialLang());
   bindEvents();
   refreshHeroShowcase();
+  refreshReleasePanel();
   refreshPayloadBar();
   refreshBuildButton();
   probeHostedManifest();
