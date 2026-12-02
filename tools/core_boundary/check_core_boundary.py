@@ -474,7 +474,7 @@ THREAD_ENTRIES = {
 }
 
 
-def walk(prog, allow, label, roots):
+def walk(prog, allow, label, roots, forbid_core0=False):
     violations = collections.OrderedDict()  # (kind, target label) -> list of (from function, site, how, path)
     parent = {}
     queue = collections.deque()
@@ -517,6 +517,10 @@ def walk(prog, allow, label, roots):
             return
         if g.name in THREAD_ENTRIES and via != "":
             return
+        if forbid_core0 and g.name in CORE0_ONLY:
+            if not allow.match("call", f.name, g.name):
+                report("core0_call", g.label(), f, site, via)
+            return
         if allow.match("stop", f.name, g.name):
             return
         parent[g.start] = (f.start, via)
@@ -553,6 +557,10 @@ def walk(prog, allow, label, roots):
             else:
                 obj = prog.object_at(value)
                 if obj is None:
+                    continue
+                if forbid_core0 and obj.name in CORE0_ONLY_DATA:
+                    if not allow.match("data", f.name, obj.name):
+                        report("core0_data", obj.label(), f, site)
                     continue
                 if not _is_game_data(prog, obj):
                     visit_table(f, obj, site)
@@ -679,11 +687,16 @@ def main():
     lines = []
     total = 0
     for label, roots in threads.items():
-        violations, reached = walk(prog, allow, label, roots)
+        violations, reached = walk(prog, allow, label, roots, forbid_core0=(label not in BASE_THREADS))
         total += len(violations)
         lines.append(f"== {label}: {reached} functions reached, {len(violations)} violations")
         for (kind, target), hits in violations.items():
-            verb = "calls game code" if kind == "call" else "touches game state"
+            if kind == "call":
+                verb = "calls game code"
+            elif kind == "data":
+                verb = "touches game state"
+            else:
+                verb = "uses Core 0 game frame"
             lines.append(f"  {verb}: {target}")
             for (frm, site, how, path) in hits[:3]:
                 extra = f" [{how}]" if how else ""

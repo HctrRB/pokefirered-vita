@@ -54,7 +54,8 @@ static bool RowStands(uint32_t i, int32_t x, int32_t y)
 {
     if (!(sRoomCells[i].flags & ROOM_LIVE))
         return true;
-    if (!GameFrame_MapSettled())
+    /* Core 2 (VoxelChunkWorker) also calls RowStands: check the atomic lock instead of gGameFrameCore0. */
+    if (GameFrame_IsMapLocked())
         return false;
     const int32_t curId = VoxelWorld_GetMetatileId(x, y);
     for (uint32_t k = 0u; k < (uint32_t)(sizeof(sRoomLive) / sizeof(sRoomLive[0])); ++k)

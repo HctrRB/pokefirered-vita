@@ -3176,6 +3176,7 @@ static int32_t sAsyncCx[CHUNK_WORKER_BATCH];
 static int32_t sAsyncCy[CHUNK_WORKER_BATCH];
 static uint32_t sAsyncHash[CHUNK_WORKER_BATCH];
 static uint32_t sAsyncEpoch;
+static uint32_t sAsyncMapEpoch;
 static uint32_t sAsyncAtlasGen[VOXEL_ATLAS_SLOTS];
 static uint32_t sAsyncAtlasExt[VOXEL_ATLAS_SLOTS];
 
@@ -3301,6 +3302,7 @@ static void ChunkWorker_Launch(void)
     for (int32_t i = 0; i < sAsyncBatchCount; ++i)
         PrepareChunkJob(&sAsyncIn[i], sAsyncCx[i], sAsyncCy[i]);
     sAsyncEpoch = sWorldEpoch;
+    sAsyncMapEpoch = GameFrame_CurrentMapEpoch();
     for (int32_t s = 0; s < VOXEL_ATLAS_SLOTS; s++)
     {
         sAsyncAtlasGen[s] = sAtlasSlots[s].generation;
@@ -3322,11 +3324,12 @@ static void ChunkWorker_Commit(void)
     sChunkJobState = CHUNK_JOB_NONE;
 
     const int32_t count = sAsyncDoneCount;
+    const bool mapStillValid = GameFrame_MapSettled() && (sAsyncMapEpoch == GameFrame_CurrentMapEpoch());
     sAsyncBatchCount = 0;
     sAsyncDoneCount = 0;
     for (int32_t i = 0; i < count; ++i)
     {
-        bool current = (sAsyncEpoch == sWorldEpoch && !sNeedsFullWarmup);
+        bool current = (mapStillValid && sAsyncEpoch == sWorldEpoch && !sNeedsFullWarmup);
         for (int32_t s = 0; s < VOXEL_ATLAS_SLOTS && current; s++)
         {
             if ((sAsyncOut[i].usedAtlasMask & (1u << s))
@@ -4924,6 +4927,9 @@ static bool Frame_Begin(VoxelFrame *const f)
         const VoxelMapInstance *const current = VoxelWorld_InstanceCount() > 0 ? VoxelWorld_Instance(0) : NULL;
         const GameFrameField *const field = &GameFrame_Get()->field;
         const bool worldStands = current != NULL && field->saveLoaded
+            && GameFrame_MapSettled()
+            && field->mapEpoch == sAsyncMapEpoch
+            && current->layoutId == (int32_t)field->mapLayoutId
             && current->mapGroup == field->mapGroup
             && current->mapNum == field->mapNum;
         if (inBattle3D || sNeedsFullWarmup || !worldStands)
@@ -5288,6 +5294,8 @@ static bool ExtendDirectNeighborAtlases(const VoxelMapInstance *const inst0)
 // Stage 2: metatile atlas slots for the current map (multi-atlas LRU, as Emerald 3DS).
 static void Frame_UpdateAtlas(const VoxelFrame *const f)
 {
+    if (f->mapLocked)
+        return;
     {
         static int32_t sLastReliefMode = -1;
         const int32_t wantRelief = (GetHd2dPreset() != HD2D_PRESET_OFF) ? 1 : 0;
@@ -6006,7 +6014,8 @@ static void Frame_SelectChunks(VoxelFrame *const f)
 
     // The chunk the worker computed since the last frame, if the world it was computed in
     // still stands (after this frame's map change, epoch and atlas updates).
-    ChunkWorker_Commit();
+    if (!f->mapLocked)
+        ChunkWorker_Commit();
 
     const float camTargetX = sCamera.targetX;
     const float camTargetZ = sCamera.targetZ;
@@ -6158,7 +6167,7 @@ static void Frame_SelectChunks(VoxelFrame *const f)
             {
                 // Unbuilt chunk outside the view: pre-warm it. Those the view reaches within
                 // VOXEL_VIEW_AHEAD_TILES of movement come first and count as holes.
-                if ((!slot || !slot->valid) && q.prewarmCount < VOXEL_PREFETCH_MAX)
+                if (!f->mapLocked && (!slot || !slot->valid) && q.prewarmCount < VOXEL_PREFETCH_MAX)
                 {
                     q.prewarmCx[q.prewarmCount] = cx;
                     q.prewarmCy[q.prewarmCount] = cy;
@@ -6169,36 +6178,39 @@ static void Frame_SelectChunks(VoxelFrame *const f)
                 continue;
             }
 
-            const int32_t cx0 = sChunkOriginX + cx * CHUNK_SIZE;
-            const int32_t cy0 = sChunkOriginY + cy * CHUNK_SIZE;
-            uint32_t hash = 0;
-            bool hashValid = false;
-            bool urgent = false;
-            const bool needRebuild = ChunkNeedsRebuild(slot, cx0, cy0, indoor, &epochHashBudget, &urgent, &hash, &hashValid);
+            if (!f->mapLocked)
+            {
+                const int32_t cx0 = sChunkOriginX + cx * CHUNK_SIZE;
+                const int32_t cy0 = sChunkOriginY + cy * CHUNK_SIZE;
+                uint32_t hash = 0;
+                bool hashValid = false;
+                bool urgent = false;
+                const bool needRebuild = ChunkNeedsRebuild(slot, cx0, cy0, indoor, &epochHashBudget, &urgent, &hash, &hashValid);
 
-            if (needRebuild && !urgent && !sSyncBuildingLoads)
-            {
-                // Only dated (sun moved, tile changed): rebuilt after this loop, nearest to the
-                // player first, so a change of light spreads out from where the player looks.
-                if (q.staleCount < VOXEL_STALE_MAX)
+                if (needRebuild && !urgent && !sSyncBuildingLoads)
                 {
-                    q.staleCx[q.staleCount] = cx;
-                    q.staleCy[q.staleCount] = cy;
-                    q.staleCount++;
+                    // Only dated (sun moved, tile changed): rebuilt after this loop, nearest to the
+                    // player first, so a change of light spreads out from where the player looks.
+                    if (q.staleCount < VOXEL_STALE_MAX)
+                    {
+                        q.staleCx[q.staleCount] = cx;
+                        q.staleCy[q.staleCount] = cy;
+                        q.staleCount++;
+                    }
                 }
-            }
-            else if (needRebuild)
-            {
-                // Urgent hole or outdated atlas: queue for radial center-out building after the scan.
-                if (q.holeCount < MAX_CHUNKS)
+                else if (needRebuild)
                 {
-                    q.holeCx[q.holeCount] = cx;
-                    q.holeCy[q.holeCount] = cy;
-                    q.holeHash[q.holeCount] = hash;
-                    q.holeHashValid[q.holeCount] = hashValid;
-                    q.holeCount++;
+                    // Urgent hole or outdated atlas: queue for radial center-out building after the scan.
+                    if (q.holeCount < MAX_CHUNKS)
+                    {
+                        q.holeCx[q.holeCount] = cx;
+                        q.holeCy[q.holeCount] = cy;
+                        q.holeHash[q.holeCount] = hash;
+                        q.holeHashValid[q.holeCount] = hashValid;
+                        q.holeCount++;
+                    }
+                    continue;
                 }
-                continue;
             }
 
             // If chunk has valid geometry, draw it!
@@ -6223,7 +6235,11 @@ static void Frame_SelectChunks(VoxelFrame *const f)
     // During Fly with Core 2 available, offload all chunk builds to Core 2 (4-chunk batches)
     // so Core 0 never stalls or drops frames rendering clouds/HD-2D.
     int32_t holesLeft;
-    if (flyActive && ChunkWorker_Available())
+    if (f->mapLocked)
+    {
+        holesLeft = 0;
+    }
+    else if (flyActive && ChunkWorker_Available())
     {
         holesLeft = q.holeCount;
         BuildQueue_SendToWorker(&q, true);
@@ -6237,7 +6253,8 @@ static void Frame_SelectChunks(VoxelFrame *const f)
     }
 
     VitaPerf_AddCount(VITA_PERF_C_HOLES, (uint32_t)holesLeft);
-    sNeedsFullWarmup = false;
+    if (!f->mapLocked)
+        sNeedsFullWarmup = false;
     VitaPerf_MarkCullEnd(candidateChunks, visibleChunkCount);
     f->visibleCount = visibleChunkCount;
     f->holesLeft = holesLeft;

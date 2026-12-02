@@ -41,6 +41,7 @@ typedef struct
     int32_t originX, originY;
     int32_t width, height;
     bool indoor;
+    bool underground;
     bool hasConnections;
     int32_t lift;
 } VoxelMapInstance;

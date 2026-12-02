@@ -354,6 +354,7 @@ static void FillInstance(VoxelMapInstance *inst, const struct MapHeader *header,
     inst->width = layout->width;
     inst->height = layout->height;
     inst->indoor = (header->mapType == MAP_TYPE_INDOOR);
+    inst->underground = (header->mapType == MAP_TYPE_UNDERGROUND);
     inst->hasConnections = (header->connections != NULL && header->connections->count > 0);
     inst->lift = 0;
 }
@@ -617,11 +618,18 @@ static u16 GetRawBlock(int32_t worldX, int32_t worldY, const VoxelMapInstance **
 
     if (inst == &sInstances[0])
     {
-        int32_t bx = localX + MAP_OFFSET;
-        int32_t by = localY + MAP_OFFSET;
+        const u16 *const map = VMap.map;
+        const int32_t xSize = VMap.Xsize;
+        const int32_t ySize = VMap.Ysize;
+        const int32_t bx = localX + MAP_OFFSET;
+        const int32_t by = localY + MAP_OFFSET;
 
-        if (VMap.map != NULL && bx >= 0 && bx < VMap.Xsize && by >= 0 && by < VMap.Ysize)
-            return VMap.map[bx + VMap.Xsize * by];
+        if (map != NULL && xSize > 0 && ySize > 0 && bx >= 0 && bx < xSize && by >= 0 && by < ySize)
+        {
+            const uint32_t idx = (uint32_t)bx + (uint32_t)xSize * (uint32_t)by;
+            if (idx < VIRTUAL_MAP_SIZE)
+                return map[idx];
+        }
         return 0;
     }
     else
@@ -929,12 +937,8 @@ void VoxelWorld_GetPlayerWorldCoordsLive(float *worldX, float *worldZ)
 {
     float x, z;
 
+    /* Core 1 runs this helper while Core 0 owns sInstances[]; the active map's origin is always (0, 0). */
     PlayerTile(&x, &z);
-    if (sInstanceCount > 0)
-    {
-        x += (float)sInstances[0].originX;
-        z += (float)sInstances[0].originY;
-    }
     if (worldX != NULL) *worldX = x;
     if (worldZ != NULL) *worldZ = z;
 }
@@ -1500,13 +1504,17 @@ const uint16_t *VoxelWorld_LayoutDrawing(int32_t layoutId, int32_t *width, int32
 
 uint32_t VoxelWorld_LiveDigest(void)
 {
-    const u16 *map = VMap.map;
+    const u16 *const map = VMap.map;
+    const int32_t xSize = VMap.Xsize;
+    const int32_t ySize = VMap.Ysize;
     uint32_t hash = 2166136261u;
     uint32_t area, i;
 
-    if (map == NULL || VMap.Xsize <= 0 || VMap.Ysize <= 0)
+    if (map == NULL || xSize <= 0 || ySize <= 0)
         return 0;
-    area = (uint32_t)VMap.Xsize * (uint32_t)VMap.Ysize;
+    if ((uint64_t)(uint32_t)xSize * (uint64_t)(uint32_t)ySize > VIRTUAL_MAP_SIZE)
+        return 0;
+    area = (uint32_t)xSize * (uint32_t)ySize;
     hash = (hash ^ area) * 16777619u;
     hash = (hash ^ (uint32_t)(uintptr_t)map) * 16777619u;
     for (i = 0; i + 1 < area; i += 2)
@@ -1537,14 +1545,21 @@ uint32_t VoxelWorld_BlockHash(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
                 memset(row + left - x0, 0, (size_t)(right - left) * sizeof(row[0]));
                 if (i == 0)
                 {
-                    int32_t by = y - inst->originY + MAP_OFFSET;
-                    if (VMap.map == NULL || by < 0 || by >= VMap.Ysize)
+                    const u16 *const vmap = VMap.map;
+                    const int32_t xSize = VMap.Xsize;
+                    const int32_t ySize = VMap.Ysize;
+                    const int32_t by = y - inst->originY + MAP_OFFSET;
+                    if (vmap == NULL || xSize <= 0 || ySize <= 0 || by < 0 || by >= ySize)
                         continue;
                     if (left < inst->originX - MAP_OFFSET) left = inst->originX - MAP_OFFSET;
-                    if (right > inst->originX + VMap.Xsize - MAP_OFFSET)
-                        right = inst->originX + VMap.Xsize - MAP_OFFSET;
+                    if (right > inst->originX + xSize - MAP_OFFSET)
+                        right = inst->originX + xSize - MAP_OFFSET;
                     if (left >= right) continue;
-                    map = VMap.map + by * VMap.Xsize + left - inst->originX + MAP_OFFSET;
+                    const uint32_t bxStart = (uint32_t)(left - inst->originX + MAP_OFFSET);
+                    const uint32_t bxEnd = (uint32_t)(right - inst->originX + MAP_OFFSET);
+                    if ((uint64_t)(uint32_t)by * (uint64_t)(uint32_t)xSize + (uint64_t)bxEnd > VIRTUAL_MAP_SIZE)
+                        continue;
+                    map = vmap + (uint32_t)by * (uint32_t)xSize + bxStart;
                 }
                 else
                 {
@@ -1571,29 +1586,35 @@ uint32_t VoxelWorld_BlockHash(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 
 int32_t VoxelWorld_BorderMetatile(int32_t worldX, int32_t worldY)
 {
+    const struct MapLayout *layout;
     const uint16_t *border;
-    const void *source, *resolved;
-    u8 index;
-    int32_t fill;
+    const void *resolved;
+    int32_t lx, ly, bw, bh, xprime, yprime, fill;
 
     if (sInstanceCount == 0 || sInstances[0].layout == NULL)
         return -1;
     fill = EdgeFillAt(worldX, worldY);
     if (fill >= 0)
         return fill;
-    source = MapGridGetCameraBorderAt(worldX - sInstances[0].originX,
-                                      worldY - sInstances[0].originY, &index);
-    if (source == NULL)
+    /* Read the border directly from the snapshotted layout so Core 2 never touches gMapHeader. */
+    layout = (const struct MapLayout *)sInstances[0].layout;
+    if (layout->border == NULL)
         return -1;
-    if (!MemoGet(&sBorderMemo, source, &resolved))
+    lx = worldX - sInstances[0].originX;
+    ly = worldY - sInstances[0].originY;
+    bw = (layout->borderWidth > 0) ? (int32_t)layout->borderWidth : 2;
+    bh = (layout->borderHeight > 0) ? (int32_t)layout->borderHeight : 2;
+    xprime = (lx % bw + bw) % bw;
+    yprime = (ly % bh + bh) % bh;
+    if (!MemoGet(&sBorderMemo, layout->border, &resolved))
     {
-        resolved = Port_ResolveAssetPointer(source);
-        MemoPut(&sBorderMemo, source, resolved);
+        resolved = Port_ResolveAssetPointer(layout->border);
+        MemoPut(&sBorderMemo, layout->border, resolved);
     }
     border = resolved;
     if (border == NULL)
         return -1;
-    return (int32_t)(border[index] & MAPGRID_METATILE_ID_MASK);
+    return (int32_t)(border[xprime + yprime * bw] & MAPGRID_METATILE_ID_MASK);
 }
 
 bool VoxelWorld_BorderIsWater(int32_t worldX, int32_t worldY)

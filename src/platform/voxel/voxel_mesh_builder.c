@@ -2712,7 +2712,7 @@ void VoxelMesh_EmitBorder(VoxelBuilder *builder, int32_t x0, int32_t y0, int32_t
                     continue;
                 }
             }
-            if (drawn == 0u && VoxelWorld_Underground())
+            if (drawn == 0u && inst0->underground)
             {
                 if (MetatileUV(builder, VoxelWorld_BorderMetatile(x, y), &u0, &v0, &u1, &v1))
                     VoxelMesh_Top(builder, wx, wz, lift, 0.0f, u0, v0, u1, v1, SHADE_TOP);

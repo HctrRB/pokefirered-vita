@@ -484,6 +484,11 @@ static const u8 *GetInteractedObjectEventScript(struct MapPosition *position, u8
     if (FollowerMon_IsFollower(&gObjectEvents[objectEventId]))
         return FollowerMon_TalkScript();
 
+    // Reject cross-border interactions with pre-spawned connecting-map NPCs before map transition.
+    if (gObjectEvents[objectEventId].mapNum != gSaveBlock1Ptr->location.mapNum
+     || gObjectEvents[objectEventId].mapGroup != gSaveBlock1Ptr->location.mapGroup)
+        return NULL;
+
     script = GetObjectEventScriptPointerByObjectEventId(objectEventId);
 
     script = GetRamScript(gSpecialVar_LastTalked, script);

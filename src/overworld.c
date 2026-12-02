@@ -998,6 +998,7 @@ u8 Overworld_GetFlashLevel(void)
 
 void SetCurrentMapLayout(u16 mapLayoutId)
 {
+    GameFrame_BeginMapMutation();
     gSaveBlock1Ptr->mapLayoutId = mapLayoutId;
     gMapHeader.mapLayout = GetMapLayout();
 }

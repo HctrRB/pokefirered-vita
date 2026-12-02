@@ -278,3 +278,13 @@ bool8 GameFrame_MapSettled(void)
         return FALSE;
     return GameFrame_Get()->field.mapEpoch == __atomic_load_n(&sMapEpoch, __ATOMIC_ACQUIRE);
 }
+
+bool8 GameFrame_IsMapLocked(void)
+{
+    return __atomic_load_n(&sMapMutationLock, __ATOMIC_ACQUIRE) != 0u;
+}
+
+u32 GameFrame_CurrentMapEpoch(void)
+{
+    return __atomic_load_n(&sMapEpoch, __ATOMIC_ACQUIRE);
+}

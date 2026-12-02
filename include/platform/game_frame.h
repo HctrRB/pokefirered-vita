@@ -130,6 +130,10 @@ void GameFrame_Pin(void);
 void GameFrame_Unpin(void);
 bool8 GameFrame_MapSettled(void);
 
+// ── Thread-safe atomic map mutation state (Core 0, Core 1, Core 2) ───────────
+bool8 GameFrame_IsMapLocked(void);
+u32 GameFrame_CurrentMapEpoch(void);
+
 extern GameFrame gGameFrameSlots[GAME_FRAME_SLOTS];
 extern const GameFrame *gGameFrameCore0;
 

@@ -95,7 +95,7 @@ static void CameraObject_2(struct Sprite *);
 static const struct ObjectEventTemplate *FindObjectEventTemplateByLocalId(u8 localId, const struct ObjectEventTemplate *templates, u8 count);
 static void ClearObjectEventMovement(struct ObjectEvent *, struct Sprite *);
 static void ObjectEventSetSingleMovement(struct ObjectEvent *, struct Sprite *, u8);
-static bool8 ShouldInitObjectEventStateFromTemplate(const struct ObjectEventTemplate *, u8, s16, s16);
+static bool8 ShouldInitObjectEventStateFromTemplate(const struct ObjectEventTemplate *, u8, bool8, s16, s16);
 static bool8 TemplateIsObstacleAndWithinView(const struct ObjectEventTemplate *, s16, s16);
 static bool8 TemplateIsObstacleAndVisibleFromConnectingMap(const struct ObjectEventTemplate *, s16, s16);
 static void SetHideObstacleFlag(const struct ObjectEventTemplate *);
@@ -1348,7 +1348,10 @@ static u8 InitObjectEventStateFromTemplate(const struct ObjectEventTemplate *tem
     if (GetAvailableObjectEventId(template->localId, mapNum, mapGroup, &objectEventId))
         return OBJECT_EVENTS_COUNT;
 
-    if (!ShouldInitObjectEventStateFromTemplate(template, isClone, x3, y3))
+    if (!ShouldInitObjectEventStateFromTemplate(
+            template, isClone,
+            (!isClone && (mapNum != gSaveBlock1Ptr->location.mapNum || mapGroup != gSaveBlock1Ptr->location.mapGroup)),
+            x3, y3))
         return OBJECT_EVENTS_COUNT;
 
     objectEvent = &gObjectEvents[objectEventId];
@@ -1396,12 +1399,13 @@ static u8 InitObjectEventStateFromTemplate(const struct ObjectEventTemplate *tem
     return objectEventId;
 }
 
-static bool8 ShouldInitObjectEventStateFromTemplate(const struct ObjectEventTemplate *template, bool8 isClone, s16 x, s16 y)
+static bool8 ShouldInitObjectEventStateFromTemplate(const struct ObjectEventTemplate *template, bool8 isClone, bool8 isConnectingMap, s16 x, s16 y)
 {
     if (isClone && !TemplateIsObstacleAndWithinView(template, x, y))
         return FALSE;
 
-    if (!TemplateIsObstacleAndVisibleFromConnectingMap(template, x, y))
+    // Preloaded templates from connecting maps must not trip current-map edge obstacle temp flags.
+    if (!isConnectingMap && !TemplateIsObstacleAndVisibleFromConnectingMap(template, x, y))
         return FALSE;
     
     return TRUE;
@@ -1847,13 +1851,23 @@ static bool8 IsInObjectEventWindow(s16 x, s16 y, s16 left, s16 right, s16 top, s
     return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+static bool8 IsProtectedSpecialObjectEvent(u8 objectEventId)
+{
+    const struct ObjectEvent *objectEvent = &gObjectEvents[objectEventId];
+
+    return objectEvent->isPlayer
+        || IsLinkPlayerObjectEvent(objectEventId)
+        || FollowerMon_IsFollower(objectEvent)
+        || objectEvent->localId == LOCALID_NONE
+        || objectEvent->localId > OBJECT_EVENT_TEMPLATES_COUNT;
+}
+
 static bool8 CanEvictObjectEvent(u8 objectEventId, s16 left, s16 right, s16 top, s16 bottom)
 {
     struct ObjectEvent *objectEvent = &gObjectEvents[objectEventId];
 
-    if (!objectEvent->active || objectEvent->isPlayer || objectEvent->frozen
-     || objectEvent->heldMovementActive || IsLinkPlayerObjectEvent(objectEventId)
-     || FollowerMon_IsFollower(objectEvent))
+    if (!objectEvent->active || objectEvent->frozen || objectEvent->heldMovementActive
+     || IsProtectedSpecialObjectEvent(objectEventId))
         return FALSE;
     if (!IsInObjectEventWindow(objectEvent->currentCoords.x, objectEvent->currentCoords.y, left, right, top, bottom)
      && !IsInObjectEventWindow(objectEvent->initialCoords.x, objectEvent->initialCoords.y, left, right, top, bottom))
@@ -1990,12 +2004,19 @@ void TrySpawnObjectEvents(s16 cameraX, s16 cameraY)
                 s16 npcX = (s16)(srcTemp->x + connOffX + MAP_OFFSET);
                 s16 npcY = (s16)(srcTemp->y + connOffY + MAP_OFFSET);
 
+                /* Skip clones, dynamic-GFX vars, and temp-flag NPCs until the connecting map's
+                 * ON_TRANSITION script runs and clears/sets its own flags and variables. */
+                if (srcTemp->kind == OBJ_KIND_CLONE
+                 || srcTemp->graphicsId >= OBJ_EVENT_GFX_VARS
+                 || (srcTemp->flagId >= FLAG_TEMP_1 && srcTemp->flagId <= TEMP_FLAGS_END))
+                    continue;
+
                 if (!IsInObjectEventWindow(npcX, npcY, left, right, top, bottom) || FlagGet(srcTemp->flagId)
                  || GetObjectEventIdByLocalIdAndMap(srcTemp->localId, conn->mapNum, conn->mapGroup) != OBJECT_EVENTS_COUNT)
                     continue;
 
                 if (!HasFreeObjectEventSlot() && !EvictFurthestObjectEvent(ObjectEventViewScore(npcX, npcY), left, right, top, bottom))
-                    break;
+                    continue;
 
                 struct ObjectEventTemplate shiftedTemp = *srcTemp;
                 shiftedTemp.x = (s16)(srcTemp->x + connOffX);
@@ -2014,8 +2035,7 @@ void RemoveObjectEventsOutsideView(void)
     {
         struct ObjectEvent *objectEvent = &gObjectEvents[i];
 
-        if (objectEvent->active && !objectEvent->isPlayer && !IsLinkPlayerObjectEvent(i)
-         && !FollowerMon_IsFollower(objectEvent))
+        if (objectEvent->active && !IsProtectedSpecialObjectEvent(i))
             RemoveObjectEventIfOutsideView(objectEvent);
     }
 }
@@ -2624,6 +2644,27 @@ static bool8 ObjectEventDoesElevationMatch(struct ObjectEvent *objectEvent, u8 e
 void UpdateObjectEventsForCameraUpdate(s16 x, s16 y)
 {
     UpdateObjectEventCoordsForCameraUpdate();
+#ifdef VOXEL_SUPPORTED
+    /* Reconcile NPCs pre-spawned from the newly entered map before its ON_TRANSITION script ran:
+     * despawn non-protected/non-locked objects belonging to the new map so TrySpawnObjectEvents
+     * respawns them with their post-ON_TRANSITION coordinates, flags, and movement types. */
+    if (gCamera.active)
+    {
+        u8 i;
+        u8 curMapNum = gSaveBlock1Ptr->location.mapNum;
+        u8 curMapGroup = gSaveBlock1Ptr->location.mapGroup;
+
+        for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
+        {
+            struct ObjectEvent *obj = &gObjectEvents[i];
+
+            if (obj->active && !IsProtectedSpecialObjectEvent(i)
+             && !obj->frozen && !obj->heldMovementActive
+             && obj->mapNum == curMapNum && obj->mapGroup == curMapGroup)
+                RemoveObjectEvent(obj);
+        }
+    }
+#endif
     RemoveObjectEventsOutsideView();
     TrySpawnObjectEvents(x, y);
 }
