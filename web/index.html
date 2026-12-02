@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pokémon FireRed Vita — Native PS Vita 3D Port &amp; Web VPK Builder</title>
+  <title>Pokémon FireRed Vita — Kanto in 3D Voxels for PS Vita &amp; Web VPK Builder</title>
   <meta name="description" content="Unofficial native PS Vita 3D voxel port of Pokémon FireRed. Build pokefirered.vpk directly in your browser from your own English (BPRE) or Spanish (BPRS) cartridge dump.">
   <meta name="theme-color" content="#0E0707">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/web/media/favicon-128.png">
@@ -95,8 +95,8 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="vita-pill-row">
-            <span class="badge-vita" data-i18n="hero_badge_vita">PS VITA HOMEBREW · 960×544</span>
-            <span class="badge-emerald" data-i18n="hero_badge_clean">100% CLIENT-SIDE · ZERO ROM UPLOADS</span>
+            <span class="badge-vita" data-i18n="hero_badge_vita">KANTO REIMAGINED IN 3D · PS VITA</span>
+            <span class="badge-emerald" data-i18n="hero_badge_clean">100% LOCAL · NO ROM UPLOADS</span>
           </div>
 
           <div class="hero-logo-wrap">
@@ -106,46 +106,46 @@
             </picture>
           </div>
 
-          <h1 class="hero-title" data-i18n="hero_title">Native 3D Voxel Port for PlayStation Vita</h1>
+          <h1 class="hero-title" data-i18n="hero_title">Return to Kanto in Living 3D</h1>
           <p class="hero-lead" data-i18n="hero_lead">
-            Build your installable PS Vita VPK directly in your browser from your own English (BPRE) or Spanish (BPRS) Pokémon FireRed cartridge dump. Explore Kanto &amp; Sevii in 3D Voxel or HD-2D, with 48 Mega Evolutions, 260 wild species (full 386 National Dex obtainable solo), and a touch-first 960×544 UI.
+            Explore Kanto and the Sevii Islands like never before: sunlit 3D voxel towns, walkable 3D interiors, roaming wild Pokémon, 48 Mega Evolutions, 3D battles, and your partner walking right behind you. Package your own English (BPRE) or Spanish (BPRS) cartridge into a PS Vita VPK right in your browser.
           </p>
 
           <div class="cta-row">
             <a class="btn btn-primary" href="#builder" data-i18n="hero_cta_build">Build Your VPK Now</a>
-            <a class="btn btn-secondary" href="#features" data-i18n="hero_cta_features">Explore Features</a>
+            <a class="btn btn-secondary" href="#features" data-i18n="hero_cta_features">Explore Kanto</a>
           </div>
 
           <div class="hero-steps-strip">
-            <span class="hero-step-chip"><span class="hero-step-num">01</span> <span data-i18n="hero_step_1">Drop clean .gba / .zip</span></span>
-            <span class="hero-step-chip"><span class="hero-step-num">02</span> <span data-i18n="hero_step_2">Pyodide packs VPK in RAM</span></span>
+            <span class="hero-step-chip"><span class="hero-step-num">01</span> <span data-i18n="hero_step_1">Drop your clean .gba / .zip</span></span>
+            <span class="hero-step-chip"><span class="hero-step-num">02</span> <span data-i18n="hero_step_2">Build VPK in your browser</span></span>
             <span class="hero-step-chip"><span class="hero-step-num">03</span> <span data-i18n="hero_step_3">Install on Vita via VitaShell</span></span>
           </div>
         </div>
 
-        <aside class="hero-showcase" aria-label="PS Vita Preview">
+        <aside class="hero-showcase" aria-label="Kanto 3D Preview">
           <div class="showcase-card">
             <div class="showcase-topbar">
               <span class="showcase-device-pill">
                 <span class="showcase-led" aria-hidden="true"></span>
-                <span>PS VITA · 960×544</span>
+                <span data-i18n="showcase_pill">KANTO · PS VITA</span>
               </span>
-              <span class="showcase-tech-tag">3D · HD-2D</span>
+              <span class="showcase-tech-tag" data-i18n="showcase_tag">3D · HD-2D · 2D</span>
             </div>
 
             <div class="hero-stage-viewport">
-              <img id="hero-preview-img" src="assets/web/captures/01-mode-3d-hd2d.jpg" width="960" height="544" alt="3D HD-2D · Pewter City Sun &amp; DoF">
+              <img id="hero-preview-img" src="assets/web/captures/01-mode-3d-hd2d.jpg" width="960" height="544" alt="HD-2D · Sunlit Pewter City">
             </div>
 
             <div class="showcase-tabs" role="tablist" aria-label="Render mode preview">
               <button type="button" class="showcase-tab" role="tab" aria-selected="true" data-hero-mode="hd2d" data-i18n="hero_tab_hd2d">HD-2D</button>
               <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="voxel" data-i18n="hero_tab_voxel">Voxel 3D</button>
-              <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="classic" data-i18n="hero_tab_classic">2D 16:9</button>
+              <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="classic" data-i18n="hero_tab_classic">Classic 2D</button>
               <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-hero-mode="ui" data-i18n="hero_tab_ui">Touch UI</button>
             </div>
 
             <div class="showcase-footer">
-              <span id="hero-showcase-caption" class="showcase-caption" data-i18n="gal_cap_1">3D HD-2D · Pewter City Sun &amp; DoF</span>
+              <span id="hero-showcase-caption" class="showcase-caption" data-i18n="gal_cap_1">HD-2D · Sunlit Pewter City</span>
               <a class="showcase-more-link" href="#gallery" data-i18n="hero_showcase_all">All 7 captures →</a>
             </div>
           </div>
@@ -324,10 +324,10 @@
     <section id="features" class="section section-elevated">
       <div class="container">
         <div class="section-head">
-          <span class="section-kicker" data-i18n="feat_kicker">KANTO &amp; SEVII · 3D &amp; GAMEPLAY FEATURES</span>
-          <h2 class="section-title" data-i18n="feat_title">Kanto Reimagined for PlayStation Vita</h2>
+          <span class="section-kicker" data-i18n="feat_kicker">THE KANTO EXPERIENCE · POKÉMON FIRERED</span>
+          <h2 class="section-title" data-i18n="feat_title">A Classic Adventure Rebuilt in 3D</h2>
           <p class="section-desc" data-i18n="feat_desc">
-            A native PS Vita port combining the Kanto 3D world, rooms, Mega Evolutions, and expanded Pokédex from Pokemon-FireRed-3DS with HD-2D visuals and a native 960×544 touch interface.
+            Every town, route, forest, cave, and island of Kanto &amp; Sevii comes alive as a 3D voxel diorama—faithful to Pokémon FireRed at heart, enriched with 48 Mega Evolutions, expanded wild encounters, touch menus, and modern extras.
           </p>
         </div>
 
@@ -341,16 +341,16 @@
                   <path d="M3 17l9 5 9-5"></path>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_1_tag">3D VOXEL · MULTI-CORE</span>
+              <span class="feature-tag" data-i18n="feat_1_tag">VOXEL WORLD · KANTO</span>
             </div>
-            <h3 data-i18n="feat_1_title">Live 3D Voxel Overworld</h3>
+            <h3 data-i18n="feat_1_title">Kanto &amp; Interiors Built in 3D</h3>
             <p data-i18n="feat_1_desc">
-              Real-time 3D relief, buildings, water reflections, and asynchronous chunk streaming across three CPU cores with 30/60 FPS or instant Classic 2D 16:9 switching.
+              Stroll through Pallet Town, Pewter City, and the Sevii Islands with real 3D relief, walkable interior rooms, shimmering water reflections, and smooth exploration—or switch anytime to Classic 2D widescreen.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_1_c1">30 / 60 FPS</li>
+              <li data-i18n="feat_1_c1">3D Voxel Cities</li>
               <li data-i18n="feat_1_c2">3D Interiors</li>
-              <li data-i18n="feat_1_c3">Classic 2D 16:9</li>
+              <li data-i18n="feat_1_c3">Classic 2D Mode</li>
             </ul>
           </article>
 
@@ -365,15 +365,15 @@
                   <path d="M6.34 17.66l-1.41 1.41"></path><path d="M19.07 4.93l-1.41 1.41"></path>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_hd2d_tag">HD-2D · CG SHADERS</span>
+              <span class="feature-tag" data-i18n="feat_hd2d_tag">HD-2D · ATMOSPHERE</span>
             </div>
-            <h3 data-i18n="feat_hd2d_title">HD-2D Post-Processing &amp; 25° Camera</h3>
+            <h3 data-i18n="feat_hd2d_title">HD-2D Lighting &amp; Diorama Camera</h3>
             <p data-i18n="feat_hd2d_desc">
-              Custom vitaGL shader pipeline: tilt-shift depth of field, Kawase bloom &amp; sky bloom, sun/moon light shafts, night street lamps, swaying foliage, and 25° diorama tilt.
+              Warm sunlight streaming across routes, soft miniature depth of field, glowing Pokémon Center lights and street lamps at night, Viridian Forest fireflies, swaying grass, and a 25° tabletop camera angle.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_hd2d_c1">Tilt-Shift DoF</li>
-              <li data-i18n="feat_hd2d_c2">Bloom &amp; Shafts</li>
+              <li data-i18n="feat_hd2d_c1">Miniature DoF</li>
+              <li data-i18n="feat_hd2d_c2">Sun &amp; Night Glow</li>
               <li data-i18n="feat_hd2d_c3">25° / 35° Camera</li>
             </ul>
           </article>
@@ -385,16 +385,16 @@
                   <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_fly_tag">3D FLY · AERIAL</span>
+              <span class="feature-tag" data-i18n="feat_fly_tag">48 MEGAS · 386 DEX</span>
             </div>
-            <h3 data-i18n="feat_fly_title">3D Aerial Fly Cinematic</h3>
+            <h3 data-i18n="feat_fly_title">48 Mega Evolutions &amp; Complete 386 Dex</h3>
             <p data-i18n="feat_fly_desc">
-              Using Fly lifts the camera above the 3D overworld through layered drifting clouds along your route with smooth terrain streaming underneath.
+              Catch 260 wild species across Kanto and Sevii to complete all 386 National Pokédex entries solo, unleash 48 Mega Evolutions in battle (including Legends: Z-A forms), and test your team against Renewed Gym Leaders and trainers.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_fly_c1">Aerial Climb</li>
-              <li data-i18n="feat_fly_c2">Layered Clouds</li>
-              <li data-i18n="feat_fly_c3">Zero Pop-In</li>
+              <li data-i18n="feat_fly_c1">48 Mega Evolutions</li>
+              <li data-i18n="feat_fly_c2">Complete 386 Solo</li>
+              <li data-i18n="feat_fly_c3">Renewed Trainers</li>
             </ul>
           </article>
 
@@ -408,16 +408,16 @@
                   <circle cx="18.5" cy="13.5" r="1"></circle>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_2_tag">960×544 TOUCH UI</span>
+              <span class="feature-tag" data-i18n="feat_2_tag">TOUCH MENUS · 6 THEMES</span>
             </div>
-            <h3 data-i18n="feat_2_title">Native 16:9 Touch UI &amp; 6 Themes</h3>
+            <h3 data-i18n="feat_2_title">Redesigned Touch UI &amp; 6 Skins</h3>
             <p data-i18n="feat_2_desc">
-              Full 16:9 touch &amp; button UI for START Hub, Party, Pokédex, Bag, PC Boxes, PokéNav, Marts, and Battle HUD with 6 hot-switchable skins including GBA Classic.
+              Manage your Party, 9-habitat Kanto &amp; National Pokédex, Bag, Bill's PC, Town &amp; Fly Map, Marts, and Battle HUD with Mega Key Stone using touch or buttons—with 6 themes including the nostalgic GBA Classic skin.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_2_c1">6 UI Themes</li>
+              <li data-i18n="feat_2_c1">6 Visual Themes</li>
               <li data-i18n="feat_2_c2">Touch + Buttons</li>
-              <li data-i18n="feat_2_c3">PC &amp; Battle HUD</li>
+              <li data-i18n="feat_2_c3">Bill's PC &amp; HUD</li>
             </ul>
           </article>
 
@@ -430,15 +430,15 @@
                   <circle cx="12" cy="12" r="3" fill="var(--surface-card)"></circle>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_3_tag">3D BATTLES · HGSS</span>
+              <span class="feature-tag" data-i18n="feat_3_tag">POKÉMON · 3D BATTLES</span>
             </div>
-            <h3 data-i18n="feat_3_title">3D Battles, Wilds &amp; Followers</h3>
+            <h3 data-i18n="feat_3_title">3D Battles, Aerial Fly &amp; Followers</h3>
             <p data-i18n="feat_3_desc">
-              Camera glides into dynamic 3D stages built from the surrounding map, with wandering wild Pokémon using extended palettes and 419 optional HGSS followers.
+              Spot wild Pokémon roaming tall grass and water, glide into 3D battle stages built from your surroundings, soar above clouds when using HM Fly, and travel Kanto with 419 optional HeartGold/SoulSilver followers.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_3_c1">3D Arenas</li>
-              <li data-i18n="feat_3_c2">Visible Wilds</li>
+              <li data-i18n="feat_3_c1">3D Battle Stages</li>
+              <li data-i18n="feat_3_c2">Roaming Wilds</li>
               <li data-i18n="feat_3_c3">419 Followers</li>
             </ul>
           </article>
@@ -450,14 +450,14 @@
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
                 </svg>
               </div>
-              <span class="feature-tag" data-i18n="feat_qol_tag">CYCLE · AUDIO · QOL</span>
+              <span class="feature-tag" data-i18n="feat_qol_tag">DAY &amp; NIGHT · EXTRAS</span>
             </div>
-            <h3 data-i18n="feat_qol_title">Day/Night, Ambient Audio &amp; QoL</h3>
+            <h3 data-i18n="feat_qol_title">Living Clock, Weather &amp; Trainer Extras</h3>
             <p data-i18n="feat_qol_desc">
-              Time-based encounters, procedural stereo ambient audio (rain, wind, caves, crickets), Physical/Special split, Infinite TMs, Fast-Forward 2×–5×, IV/EV pages, and Nuzlocke mode.
+              Experience Kanto from dawn to starlit night with time-based encounters and ambient rain, wind, caves, and crickets—plus Physical/Special split, reusable TMs, field HMs, Fast-Forward, IV/EV pages, and Nuzlocke mode.
             </p>
             <ul class="feature-chips">
-              <li data-i18n="feat_qol_c1">Ambient Audio</li>
+              <li data-i18n="feat_qol_c1">Ambient Sound</li>
               <li data-i18n="feat_qol_c2">Phys/Spec Split</li>
               <li data-i18n="feat_qol_c3">Nuzlocke &amp; 3 Saves</li>
             </ul>
@@ -466,14 +466,14 @@
       </div>
     </section>
 
-    <!-- PS Vita 960x544 Capture Gallery -->
+    <!-- Kanto Capture Gallery -->
     <section id="gallery" class="section">
       <div class="container">
         <div class="section-head">
-          <span class="section-kicker" data-i18n="gal_kicker">GALLERY · 960×544</span>
-          <h2 class="section-title" data-i18n="gal_title">PS Vita Captures</h2>
+          <span class="section-kicker" data-i18n="gal_kicker">POSTCARDS FROM KANTO</span>
+          <h2 class="section-title" data-i18n="gal_title">See Kanto in Action</h2>
           <p class="section-desc" data-i18n="gal_desc">
-            Direct 960×544 captures comparing 3D HD-2D, 3D Normal, and Classic 2D modes alongside night lighting, 3D battles, and native 16:9 touch menus.
+            In-game screenshots comparing HD-2D, Voxel 3D, and Classic 2D visual modes alongside night lighting in Pewter City, 3D battles, and the redesigned touch menus.
           </p>
         </div>
 
@@ -487,10 +487,10 @@
         <div class="gallery-grid">
           <figure class="capture-figure" data-capture-cat="modes" data-capture-full="assets/web/captures/01-mode-3d-hd2d.jpg" data-capture-key="gal_cap_1" tabindex="0" role="button">
             <div class="vita-capture-slot">
-              <img src="assets/web/captures/01-mode-3d-hd2d.jpg" width="960" height="544" alt="3D HD-2D · Pewter City Sun &amp; DoF" data-i18n-alt="gal_cap_1" loading="lazy">
+              <img src="assets/web/captures/01-mode-3d-hd2d.jpg" width="960" height="544" alt="HD-2D · Sunlit Pewter City" data-i18n-alt="gal_cap_1" loading="lazy">
             </div>
             <figcaption class="capture-caption">
-              <span data-i18n="gal_cap_1">3D HD-2D · Pewter City Sun &amp; DoF</span>
+              <span data-i18n="gal_cap_1">HD-2D · Sunlit Pewter City</span>
               <code>HD-2D</code>
             </figcaption>
           </figure>
@@ -507,40 +507,40 @@
 
           <figure class="capture-figure" data-capture-cat="modes" data-capture-full="assets/web/captures/03-mode-2d-classic.jpg" data-capture-key="gal_cap_3" tabindex="0" role="button">
             <div class="vita-capture-slot">
-              <img src="assets/web/captures/03-mode-2d-classic.jpg" width="960" height="544" alt="Classic 2D · Native 16:9 View" data-i18n-alt="gal_cap_3" loading="lazy">
+              <img src="assets/web/captures/03-mode-2d-classic.jpg" width="960" height="544" alt="Classic 2D · Widescreen View" data-i18n-alt="gal_cap_3" loading="lazy">
             </div>
             <figcaption class="capture-caption">
-              <span data-i18n="gal_cap_3">Classic 2D · Native 16:9 View</span>
+              <span data-i18n="gal_cap_3">Classic 2D · Widescreen View</span>
               <code>2D</code>
             </figcaption>
           </figure>
 
           <figure class="capture-figure" data-capture-cat="world" data-capture-full="assets/web/captures/04-world-pewter-night.jpg" data-capture-key="gal_cap_4" tabindex="0" role="button">
             <div class="vita-capture-slot">
-              <img src="assets/web/captures/04-world-pewter-night.jpg" width="960" height="544" alt="Day/Night · Lit Windows &amp; Fireflies" data-i18n-alt="gal_cap_4" loading="lazy">
+              <img src="assets/web/captures/04-world-pewter-night.jpg" width="960" height="544" alt="Day/Night · Pewter City After Dark" data-i18n-alt="gal_cap_4" loading="lazy">
             </div>
             <figcaption class="capture-caption">
-              <span data-i18n="gal_cap_4">Day/Night · Lit Windows &amp; Fireflies</span>
-              <code>NIGHT</code>
+              <span data-i18n="gal_cap_4">Day/Night · Pewter City After Dark</span>
+              <code>KANTO</code>
             </figcaption>
           </figure>
 
           <figure class="capture-figure" data-capture-cat="world" data-capture-full="assets/web/captures/05-world-3d-battle.jpg" data-capture-key="gal_cap_5" tabindex="0" role="button">
             <div class="vita-capture-slot">
-              <img src="assets/web/captures/05-world-3d-battle.jpg" width="960" height="544" alt="3D Battle · Night Stage &amp; Native HUD" data-i18n-alt="gal_cap_5" loading="lazy">
+              <img src="assets/web/captures/05-world-3d-battle.jpg" width="960" height="544" alt="3D Battle · Nighttime Wild Encounter" data-i18n-alt="gal_cap_5" loading="lazy">
             </div>
             <figcaption class="capture-caption">
-              <span data-i18n="gal_cap_5">3D Battle · Night Stage &amp; Native HUD</span>
-              <code>BATTLE</code>
+              <span data-i18n="gal_cap_5">3D Battle · Nighttime Wild Encounter</span>
+              <code>3D</code>
             </figcaption>
           </figure>
 
           <figure class="capture-figure" data-capture-cat="ui" data-capture-full="assets/web/captures/06-ui-hub-pewter.jpg" data-capture-key="gal_cap_6" tabindex="0" role="button">
             <div class="vita-capture-slot">
-              <img src="assets/web/captures/06-ui-hub-pewter.jpg" width="960" height="544" alt="START Hub · Party, Clock &amp; Quick Map" data-i18n-alt="gal_cap_6" loading="lazy">
+              <img src="assets/web/captures/06-ui-hub-pewter.jpg" width="960" height="544" alt="START Hub · Party, Clock &amp; Kanto Map" data-i18n-alt="gal_cap_6" loading="lazy">
             </div>
             <figcaption class="capture-caption">
-              <span data-i18n="gal_cap_6">START Hub · Party, Clock &amp; Quick Map</span>
+              <span data-i18n="gal_cap_6">START Hub · Party, Clock &amp; Kanto Map</span>
               <code>UI</code>
             </figcaption>
           </figure>
@@ -664,6 +664,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=20261202b"></script>
+  <script type="module" src="js/app.js?v=20261202c"></script>
 </body>
 </html>

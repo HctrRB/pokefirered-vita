@@ -3,7 +3,7 @@
  * and browser-based VPK generator.
  */
 
-import { applyLanguage, detectInitialLang, t } from "./i18n.js?v=20261202b";
+import { applyLanguage, detectInitialLang, t } from "./i18n.js?v=20261202c";
 import { inspectRomFile, readPayloadManifest } from "./rom-check.js?v=20261202";
 
 const DEFAULT_MANIFEST_URL = "./web-manifest.json";
