@@ -1,39 +1,38 @@
 # Assets
 
-Type: reference · Audience: developers · Status: Phase F1-F5a active + planned Phase F5b-F7 assets
-Verified against: Phase F5a build, ELF & VPK verification (2026-11-22)
+Type: reference · Audience: developers · Status: Phase F7 + `PORT_EXTERNAL_ASSETS` active (`fireredvita.pak`)
+Verified against: `v0.1` EN, ES & `-Probe` builds, ELF, VPK & `release_audit` (2026-12-02)
 
-How assets enter the FireRed Vita build today, why the `0005-port-hooks.patch` (`PORT_BRIDGE`)
-external-asset layer can become zero-cost `static inline` identity helpers without breaking upstream
-patches, and how Kanto 3D voxel data (`Phase F5a`) and the Native 16:9 UI atlas (`Phase F7`) are
-generated.
+How assets enter the FireRed Vita build today, how `PORT_EXTERNAL_ASSETS` separates copyrighted game
+data into `fireredvita.pak` (`eboot.bin` holds zero ROM media for the Web VPK Builder), and how
+Kanto 3D voxel data and the Native 16:9 UI atlas are generated. See [WEB_BUILDER.md](WEB_BUILDER.md)
+for the clean-room recipe and browser packaging pipeline.
 
-## 1. Linked game data (INCBIN model)
+## 1. Externalized game data (`PORT_EXTERNAL_ASSETS` + `fireredvita.pak`)
 
 This repository does not ship copyrighted game graphics, audio, or binary data. Before the first
 build from a fresh clone, `fetch_assets.sh` (invoked automatically by `build_all.bat` /
 `build_all.sh`) verifies a dump of the user's own Pokémon FireRed `.gba` cartridge locally, downloads
 the upstream `pret/pokefirered` media listed in `tools/assets/manifest.txt`, and verifies every file
-hash. Unlike `Pokemon-FireRed-3DS` (which streams ROM assets from an external `romfs:` `.pak`), the
-Vita build embeds all game assets from `graphics/`, `sound/`, `data/`, and `src/data/` directly
-into the ELF:
+hash.
+
+Under `PORT_EXTERNAL_ASSETS` (enabled by default in `CMakeLists.txt`):
 
 - `vita/assets.mk` converts raw decompilation media into `.4bpp`, `.8bpp`, `.gbapal`, `.lz`, `.bin`,
   and `.s` outputs using the pret host tools in `tools/` plus `charmap.txt` and the 6 upstream rule
   makefiles (`graphics_file_rules.mk`, `tileset_rules.mk`, `map_data_rules.mk`,
-  `spritesheet_rules.mk`, `json_data_rules.mk`, `audio_rules.mk` — restored in Phase F1 alongside
-  the 6 missing `asm/` macro include files for `data/*.s` preprocessing).
-- `tools/preproc/preproc` compiles `.s` and `.c` `INCBIN_*` references.
-- CMake links `generated/game_data.o` (with `.rodata` renamed `.data` via `arm-vita-eabi-objcopy`
-  so relocatable pointers in `maps.s`, `event_scripts.s`, and `sound_data.s` reside in `RW` memory)
-  into the final `pokefirered` ELF alongside `game_combined.o`.
-
-Because all `INCBIN` symbols are resident in virtual memory, Phase F2a converted the 36 no-op and
-identity stubs (`Port_Resolve*`, `Port_Asset*`, `Port_LoadAsset*`, `Port_Prof*`, etc.) from
-`src/platform/vita/fr_vita_bridge.c` into **`static inline` identity helpers** in
-`src/platform/compat/port_platform.h` and `src/platform/compat/port_prof.h` under `#ifdef PLATFORM_VITA`,
-keeping the 101 `#ifdef PORT_BRIDGE` sites across 71 `src/*.c` files intact for clean merges
-with future `Pokemon-FireRed-3DS` updates.
+  `spritesheet_rules.mk`, `json_data_rules.mk`, `audio_rules.mk`).
+- `CMakeLists.txt` performs a dual-link build: a full-data reference image (`pokefirered_image`) and
+  the shipping `pokefirered` ELF (`vita/vita.lds.in` reserving `.vita_gamedata`, scripts, and songs
+  as NOLOAD).
+- `tools/vita_pak/` extracts `.vita_gamedata`, scripts, songs, `maps/layouts.bin`, and
+  `assets/asset_index.bin` (with ASLR `.rel` tables and `engine/abi.bin`) and packs all game data,
+  `data/`, and `graphics/` files into `app0:fireredvita.pak`.
+- `INCBIN` symbols inside `eboot.bin` are small stubs resolved at runtime via
+  `Port_ResolveAssetPointer`, `Port_ResolveAssetPointerSized`, `Port_IsAssetStub`, and
+  `Port_GetAssetSizeExact` (`include/platform/port_assets.h`, `src/platform/vita/vita_assets.c`)
+  while keeping the `#ifdef PORT_BRIDGE` sites across `src/*.c` intact for clean merges with
+  `Pokemon-FireRed-3DS`.
 
 ## 2. Host tools (`tools/`)
 

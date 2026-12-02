@@ -3,8 +3,13 @@
 Type: guide · Audience: players · Status: current
 Verified against: `pokefirered-vita` source snapshot
 
-> **Versión experimental en desarrollo activo.** Por favor, reporta los errores que encuentres
-> (ver el final de esta guía).
+> **Versión experimental en desarrollo activo (v0.1 Early Alpha).** Por favor, reporta los errores
+> que encuentres (ver el final de esta guía).
+>
+> **¿Prefieres generar tu VPK sin instalar nada?** Usa el
+> **[Web VPK Builder](https://hctrrb.github.io/pokefirered-vita/)** directamente en tu navegador
+> (`EN` `BPRE` y `ES` `BPRS`, 100% local en WebAssembly). Usa esta guía si quieres compilar desde
+> el código fuente en Windows.
 
 Este repositorio no incluye los gráficos, sonidos ni datos binarios del juego, y no se distribuyen
 VPK compiladas. Tú haces tu propia VPK a partir de tu copia del juego:

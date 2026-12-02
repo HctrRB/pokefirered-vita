@@ -1,7 +1,7 @@
 # Rendering
 
-Type: reference · Audience: developers · Status: Phase F6 + Sub-Fase F7b-1 built (Native 960x544 Core UI + Mirrors active; Battle HUD in F7b-2)
-Verified against: Sub-Fase F7b-1 build, `-Probe` build, ELF & `core_boundary` check (2026-11-22)
+Type: reference · Audience: developers · Status: Phase F7 complete + 5-target HD-2D HIGH active (`OFF/ON`)
+Verified against: `v0.1` EN, ES & `-Probe` builds, ELF & `core_boundary` check (2026-12-02)
 
 How frames are drawn by the parallel software GBA PPU on Core 2 or the 3D Voxel + HD-2D pipeline
 ([VOXEL_ENGINE.md](VOXEL_ENGINE.md)), composed with the Stage 2 Native 960x544 16:9 UI
@@ -57,7 +57,7 @@ Adopted from `pokeemerald-vita-3ds`:
 |---|---|---|---|
 | **3D + HD-2D** | Active world, interiors, entities, followers, 3D battle & 3D Fly (`F5a–F5b`) + GPU/pacing wins & lamps (`F6`) | Field callbacks (`CB2_Overworld`) when `!Port_SceneShown() && !QL_IS_PLAYBACK_STATE`, shop buy menu, 3D battle | `VoxelRenderer_RenderFrame()` ([VOXEL_ENGINE.md](VOXEL_ENGINE.md)) |
 | **2D Widescreen / GBA** | Active (`Phase F4`) | Every 2D screen (288-px 16:9 or 240-px centered 816x544 for Group A scenes) | `VDraw()` + `RenderGameTexture()` ([SCENES_16_9.md](SCENES_16_9.md)) |
-| **Native 16:9 UI** | Core Engine, Hub, Options, Nuzlocke, Signs & Overworld/Starter Mirrors active (`F7b-1`); Battle HUD (`F7b-2`) & Bag/Party/Dex (`F7b-3–F7c`) pending | `UiDrawList` not empty | `Ui_Render()` ([VITA_UI.md](VITA_UI.md)), drawn last (Pass 7) |
+| **Native 16:9 UI** | Complete Stage 2 suite (`F7a–F7c`: Hub, Options, Nuzlocke, Battle HUD, Bag, Party, Pokédex, Map, PCs, Mart, Naming, Easy Chat, Signs, Mirrors) | `UiDrawList` not empty | `Ui_Render()` ([VITA_UI.md](VITA_UI.md)), drawn last (Pass 7) |
 
 ### GPU rules enforced across Phases F4–F7
 

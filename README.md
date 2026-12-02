@@ -1,7 +1,13 @@
 # Pokémon FireRed Vita
 
-> **Experimental version in active development.** This port is a work in progress and is still
-> undergoing hardware testing. Expect bugs, visual glitches, and unfinished edge cases.
+> [!IMPORTANT]
+> **Build your own VPK directly in the browser — no toolchain or setup required:**
+> **[Launch the Web VPK Builder → https://hctrrb.github.io/pokefirered-vita/](https://hctrrb.github.io/pokefirered-vita/)**
+>
+> Supports **English (`BPRE`)** and **Spanish (`BPRS`)** dumps of **your own Pokémon FireRed cartridge**. Everything runs **100% locally in your browser** (WebAssembly) — your ROM never leaves your device.
+
+> **Early Alpha (v0.1) — work in progress.** This port is in active development and hardware testing.
+> Expect bugs, visual glitches, and unfinished edge cases. Please report every issue you run into!
 
 Unofficial native PS Vita port of Pokémon FireRed (v1.1 / `REVISION=1`), built from the
 [pret/pokefirered](https://github.com/pret/pokefirered) decompilation. It is not an emulator:
@@ -11,23 +17,24 @@ emulates the GBA hardware, drives a 3D voxel + HD-2D renderer with vitaGL, and p
 
 On top of the decompilation, the project combines the Kanto gameplay patches and 3D world/room
 generators of [Pokemon-FireRed-3DS](https://github.com/NachoGonzalez2001/Pokemon-FireRed-3DS) with
-the multicore Vita engine, 3D/HD-2D pipeline, and native 16:9 Stitch UI from
-[pokeemerald-vita-3ds](https://github.com/HctrRB/pokeemerald-vita-3ds) (originally built on
-[Emerald 3DS](https://github.com/ZallaxDev/emerald-3ds) and
+the multicore Vita engine, 5-target HD-2D pipeline, native 16:9 Stitch UI, and `PORT_EXTERNAL_ASSETS`
+Web VPK Builder architecture from [pokeemerald-vita-3ds](https://github.com/HctrRB/pokeemerald-vita-3ds)
+(originally built on [Emerald 3DS](https://github.com/ZallaxDev/emerald-3ds) and
 [pokeemerald-multiplatform](https://github.com/gradenGnostic/pokeemerald-multiplatform), with an
 optional **HD-2D** visual mode inspired by
 [Bravely Emerald](https://github.com/marcoscodas/bravely-emerald)):
 
-- a 3D Kanto & Sevii voxel overworld and 3D interior rooms built live from the game's maps, with
-  sun, shadows, day/night cycle, lit windows, Kanto street lamps, weather, water reflections, and
-  an optional **HD-2D** post-processing mode;
-- 3D battles on a stage picked from the map around the player, with **Mega Evolution** and
-  Physical/Special move split;
+- a 3D Kanto & Sevii voxel overworld and walkable 3D interior rooms built live from the game's
+  maps, with sun, shadows, day/night cycle, lit windows, Kanto street lamps, weather, water
+  reflections, and an optional **HD-2D** post-processing mode (`OFF` / `ON`, where `ON` is the full
+  5-target HIGH pipeline);
+- 3D battles on a stage picked from the map around the player, with **48 Mega Evolutions**
+  (including *Legends: Z-A* forms), Physical/Special move split, and Renewed Trainer Teams;
 - a complete native 960×544 16:9 touch interface over the 3D world replacing the GBA menus, boxes,
-  Pokédex, maps, Mart, and battle HUD, with six menu themes (authentic FireRed **GBA** skin as
-  default, plus **RED**, **EMERALD**, **CRYSTAL**, **TROPICAL**, and **ROYAL**);
-- HGSS follower Pokémon, visible wild Pokémon in the overworld, Kanto/Sevii 3D Fly, and optional
-  QoL extras.
+  9-habitat Pokédex, 4-region Kanto/Sevii maps, Mart, and battle HUD, with six menu themes (authentic
+  FireRed **GBA** skin as default, plus **RED**, **EMERALD**, **CRYSTAL**, **TROPICAL**, and **ROYAL**);
+- HGSS follower Pokémon (419 sprites), visible wild Pokémon in the overworld (260 wild species, full
+  386 National Dex completable solo), Kanto/Sevii 3D Fly, and optional QoL extras.
 
 The full list is under [Features](#features).
 
@@ -37,11 +44,32 @@ The full list is under [Features](#features).
 
 > **Legal notice.** Pokémon and Pokémon FireRed are © Nintendo, Creatures Inc., and GAME FREAK inc.
 > This project is not affiliated with or endorsed by them. This repository does not contain the
-> game's graphics, sounds, or binary data, nor any ROM: to build, you check a dump of **your own
-> cartridge** and the game files are downloaded from the public decompilation
-> ([docs/guides/BUILD_YOUR_OWN.md](docs/guides/BUILD_YOUR_OWN.md)). Like every decompilation, the
-> tree still holds the game's code and text in decompiled form. A built VPK contains Nintendo's
-> data: **do not distribute builds**.
+> game's graphics, sounds, or binary data, nor any ROM: you build your own VPK from a dump of
+> **your own cartridge** either directly in the browser with the
+> [Web VPK Builder](https://hctrrb.github.io/pokefirered-vita/) (100% client-side, nothing uploaded)
+> or from source on Windows ([docs/guides/BUILD_YOUR_OWN.md](docs/guides/BUILD_YOUR_OWN.md)). Like every
+> decompilation, the tree still holds the game's code and text in decompiled form. A built VPK
+> contains Nintendo's data: **do not distribute builds**.
+
+## Screenshots
+
+### Visual modes: 3D HD-2D · 3D Voxel · Classic 2D
+
+| 3D HD-2D | 3D Voxel | Classic 2D |
+|---|---|---|
+| ![3D HD-2D](web/assets/web/captures/01-mode-3d-hd2d.jpg) | ![3D Voxel](web/assets/web/captures/02-mode-3d-normal.jpg) | ![Classic 2D](web/assets/web/captures/03-mode-2d-classic.jpg) |
+
+### Day/Night & 3D Battles
+
+| Pewter City at Night | 3D Wild Battle (Night) |
+|---|---|
+| ![Pewter City at Night](web/assets/web/captures/04-world-pewter-night.jpg) | ![3D Wild Battle](web/assets/web/captures/05-world-3d-battle.jpg) |
+
+### Native 960×544 touch UI
+
+| START Hub & Party | Bag & Pockets |
+|---|---|
+| ![START Hub](web/assets/web/captures/06-ui-hub-pewter.jpg) | ![Bag](web/assets/web/captures/07-ui-bag-pockets.jpg) |
 
 ## Features
 
@@ -52,13 +80,15 @@ The full list is under [Features](#features).
 - Day/night cycle with lit windows, Kanto street lamps and cave lanterns, weather, water
   reflections, 3D buildings, trees, and 30 or 60 FPS (`OPTIONS > GRAPHICS`), plus classic 16:9 2D
   mode.
-- **HD-2D mode** (`OPTIONS > GRAPHICS`, `OFF` / `LOW` / `MED` / `HIGH`, independent of framerate):
-  tilt-shift depth of field, bloom and light emitters, split-tone colour grading and vignette,
-  point lights, dynamic sun/moon light shafts, forest fireflies, foliage sway, 16×16 Sobel tile
-  relief, soft contact shadows, HD-2D rain, and adjustable camera angle (including 25°).
-- 3D battles on a stage picked from the surrounding map, plus interactive Kanto & Sevii 3D Fly.
-- Visible wild Pokémon in the overworld (configurable density and encounter rate) with extended
-  sprite palettes, plus HGSS follower Pokémon.
+- **HD-2D mode** (`OPTIONS > GRAPHICS`, `OFF` / `ON`, where `ON` runs the full 5-target HIGH
+  pipeline, independent of framerate): tilt-shift depth of field (half-res packed composite + `16×9`
+  vertex vignette grid), bloom and light emitters, split-tone colour grading, point lights, dynamic
+  sun/moon light shafts, forest fireflies, foliage sway, 16×16 Sobel tile relief, soft contact
+  shadows, HD-2D rain, and adjustable camera angle (including 25°).
+- 3D battles on a half-res (`480×272`) stage picked from the surrounding map, plus interactive Kanto
+  & Sevii 3D Fly.
+- Visible wild Pokémon in the overworld (260 wild species, configurable density and encounter rate)
+  with extended sprite palettes, plus 419 HGSS follower Pokémon.
 
 ### Native 960×544 16:9 interface
 
@@ -91,25 +121,33 @@ selects, a second tap on the selection confirms):
 
 ### Extras & multicore architecture
 
-- Physical/Special move split, Mega Evolution, reusable TMs, field HM shortcuts, EXP Share & EXP
-  on catch, trade-evolution bypass, shiny odds / encounter rate sliders, 3 save slots, and button
-  remapping.
+- Physical/Special move split, 48 Mega Evolutions, complete 386 National Dex solo (Lv. 40 trade
+  evolutions), Renewed Trainer Teams, reusable TMs, field HM shortcuts, EXP Share & EXP on catch,
+  shiny odds / encounter rate sliders, 3 save slots, and button remapping.
 - Strict Core 0 / Core 1 / Core 2 separation (`AgbMain` isolated on Core 1, Core 2 parallel GBA PPU
-  with NEON + chunk/I/O workers, Core 0 presentation + HD-2D), verified at build time by
+  with NEON + chunk/I/O workers, Core 0 presentation + 5-target HD-2D), verified at build time by
   `tools/core_boundary/check_core_boundary.py`.
+- Externalized game-data split (`PORT_EXTERNAL_ASSETS`): copyrightable ROM assets live in
+  `fireredvita.pak` reconstructed locally from your own cartridge, while `eboot.bin` stays clean for
+  the browser-based Web VPK Builder (`EN` + `ES`).
 
 ## Status
 
-> **Experimental build — work in progress.** This repository is in active development and hardware
-> testing. Expect bugs, graphical quirks, and screens or transitions that still need verification on
-> real PS Vita hardware. If you find an issue, please [open an issue](../../issues/new/choose) with
-> the bug report template: what you did, what happened, and the log files from `ux0:data/FRVITA/`.
+> **Early Alpha (v0.1) — active hardware testing.** Expect bugs, visual quirks, and screens or
+> transitions that still need verification on real PS Vita hardware. If you find an issue, please
+> [open an issue](../../issues/new/choose) with the bug report template: what you did, what
+> happened, and the log files from `ux0:data/FRVITA/`.
 
-- **Hardware validation in progress:** The complete Stage 2 native 960×544 UI suite (`src/platform/ui/`),
-  HD-2D shader levels (`OFF` / `LOW` / `MED` / `HIGH` at 30/60 FPS), Kanto 3D rooms, Mega
-  Evolution battle HUD, Help System (`L`/`R`), Quest Log playback, Fame Checker, Teachy TV, Bill's
-  PC, and Player's PC are built and compiling cleanly, with full end-to-end PS Vita hardware testing
-  actively underway.
+- **What is live in v0.1 (Early Alpha):**
+  - Clean-room **Web VPK Builder** (`EN` `BPRE` + `ES` `BPRS`) verified by `release_audit.py --strict`
+    and byte-for-byte parity tests against native VPKs.
+  - Complete Stage 2 native 960×544 16:9 UI suite (`src/platform/ui/`), 6 themes (`GBA` FireRed
+    default), Mega Evolution battle HUD, Help System (`L`/`R`), Quest Log playback, Fame Checker,
+    Teachy TV, Bill's PC, and Player's PC.
+  - 5-target **HD-2D** (`OFF` / `ON`, `ON = HIGH`) post-processing pipeline with banded shaft LUTs
+    and bloom, packed half-resolution composite, `16×9` vignette grid, and half-res 3D battles.
+- **Hardware validation in progress:** Full end-to-end playthrough testing on real PS Vita hardware
+  across Kanto, Sevii Islands, 3D rooms, battles, and UI flows is actively underway.
 - **Vita3K note:** Vita3K shows a black screen with vitaGL in this port; test on real PS Vita
   hardware.
 - **Clocks:** The port sets CPU 444 MHz and GPU 222 MHz at boot (`VitaPlatform_Init`). Disable
@@ -118,27 +156,44 @@ selects, a second tap on the selection confirms):
 ## Repository layout
 
 ```text
+web/, builder/                       browser Web VPK Builder (Pyodide WASM + pure-Python packer)
 build_all.bat/.ps1/.sh               one step from your dump to FireRedVita.vpk
-CMakeLists.txt, build_vita.ps1/.sh   Vita build (preprocess -> compile -> link -> SELF -> VPK)
-make_tools.mk, *_rules.mk, vita/     host tools, asset rules, link wrapper, neutral LiveArea art
+CMakeLists.txt, build_vita.ps1/.sh   Vita dual-link build (pokefirered_image + NOLOAD eboot.bin + fireredvita.pak)
+make_tools.mk, *_rules.mk, vita/     host tools, asset rules, NOLOAD linker script, neutral LiveArea art
 src/, include/, asm/, data/,         pokefirered decompilation (game code and text data;
 constants/                           graphics/, sound/ and data binaries come from fetch_assets)
 fetch_assets.sh/.ps1, tools/assets/  game files download (checks your ROM, then the manifest)
 src/platform/                        GBA hardware emulation, parallel scanline PPU, widescreen
-src/platform/voxel/                  3D Kanto/Sevii voxel world, 3D rooms, and HD-2D shaders
+src/platform/voxel/                  3D Kanto/Sevii voxel world, 3D rooms, and 5-target HD-2D shaders
 src/platform/ui/                     native 960x544 16:9 touch UI (screens, battle HUD, themes)
-src/platform/vita/                   Vita-specific layer (GameFrame, controls, extras, stage, saves)
-assets/                              port data packed into the VPK (voxel models, HGSS followers)
-tools/                               pret host tools, UI atlas builder (tools/ui2), follower packer,
+src/platform/vita/                   Vita-specific layer (GameFrame, VitaPak/Assets, controls, extras, saves)
+assets/                              port data packed into the VPK (voxel models, stripped/full UI atlas)
+tools/                               pret host tools, UI atlas & locale builders (tools/ui2, tools/locales),
+                                     external pak/recipe & web payload tools (tools/vita_pak),
                                      build checks (tools/core_boundary, tools/doc_check)
 docs/                                documentation: guides (docs/guides) and reference (docs/reference)
 ```
 
 ## Build your own VPK
 
-No builds are distributed: you make your own from your Pokémon FireRed cartridge. Full guide, with
-every command and common errors: [docs/guides/BUILD_YOUR_OWN.md](docs/guides/BUILD_YOUR_OWN.md)
-(en español: [docs/guides/BUILD_YOUR_OWN.es.md](docs/guides/BUILD_YOUR_OWN.es.md)).
+No prebuilt VPKs are distributed: you make your own from your Pokémon FireRed cartridge using either
+method below.
+
+### Option A — Web VPK Builder (recommended, no install required)
+
+1. Open **[https://hctrrb.github.io/pokefirered-vita/](https://hctrrb.github.io/pokefirered-vita/)** in
+   a modern desktop or mobile browser.
+2. Drop a clean 16 MB dump of your own **English (`BPRE`)** or **Spanish (`BPRS`)** Pokémon FireRed
+   cartridge (`.gba` or `.zip`). Everything runs locally in your browser via WebAssembly — nothing is
+   uploaded.
+3. Wait for Pyodide to build `pokefirered.vpk` (with optional HGSS followers) and install it on your
+   PS Vita via VitaShell (*Enable unsafe homebrew* on in HENkaku settings).
+
+### Option B — Build from source (Windows)
+
+Full guide, with every command and common errors:
+[docs/guides/BUILD_YOUR_OWN.md](docs/guides/BUILD_YOUR_OWN.md) (en español:
+[docs/guides/BUILD_YOUR_OWN.es.md](docs/guides/BUILD_YOUR_OWN.es.md)).
 
 You need a Windows 10/11 PC, your Pokémon FireRed dump (`.gba`, 16 MB), and a PS Vita with HENkaku
 or Ensō. Nothing else has to be installed by hand:
@@ -190,8 +245,9 @@ Buttons can be remapped in Options. Settings and saves live in `ux0:data/FRVITA/
 | [docs/reference/VITA_UI.md](docs/reference/VITA_UI.md) | Native 960×544 16:9 touch user interface |
 | [docs/reference/VOXEL_ENGINE.md](docs/reference/VOXEL_ENGINE.md) | Kanto/Sevii 3D voxel overworld, 3D rooms, and HD-2D pipeline |
 | [docs/reference/SCENES_16_9.md](docs/reference/SCENES_16_9.md) | How GBA scenes fill 16:9 and Group A 816×544 scenes |
-| [docs/reference/ASSETS.md](docs/reference/ASSETS.md) | Where every data file comes from and how it is built |
+| [docs/reference/ASSETS.md](docs/reference/ASSETS.md) | Where every data file comes from, `PORT_EXTERNAL_ASSETS`, and how `fireredvita.pak` is built |
 | [docs/reference/RUNTIME_FILES.md](docs/reference/RUNTIME_FILES.md) | Files the game reads and writes on the memory card |
+| [docs/reference/WEB_BUILDER.md](docs/reference/WEB_BUILDER.md) | Clean `FireRedVita-WebPayload.zip`, ROM recipes, and Pyodide browser VPK builder |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Code standards and workflow |
 | [NOTICE.md](NOTICE.md) | Licences of the ported code and full third-party credits |
 

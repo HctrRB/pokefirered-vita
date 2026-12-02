@@ -1,16 +1,17 @@
 # Architecture
 
-Type: reference · Audience: developers · Status: Phase F6 + Sub-Fase F7b-1 built (Stage 1 3DS UI retired; native 16:9 Hub/Options/Nuzlocke/Mirrors active)
-Verified against: Sub-Fase F7b-1 ELF, `-Probe` ELF, `core_boundary` & `doc_check` (2026-11-22)
+Type: reference · Audience: developers · Status: Phase F7 complete + `PORT_EXTERNAL_ASSETS` + 5-target HD-2D HIGH (`v0.1` Early Alpha)
+Verified against: `v0.1` EN, ES & `-Probe` builds, `core_boundary`, `doc_check` & `release_audit` (2026-12-02)
 
-How `pokefirered-vita` is structured today, how it combines the PS Vita engine of
-`pokeemerald-vita-3ds` with the Kanto patches and 3D generators of
-`NachoGonzalez2001/Pokemon-FireRed-3DS`. Thread safety rules are in
+How `pokefirered-vita` is structured today, how it combines the PS Vita engine, Web VPK Builder
+architecture (`PORT_EXTERNAL_ASSETS`), and Native 16:9 UI of `pokeemerald-vita-3ds` with the Kanto
+patches and 3D generators of `NachoGonzalez2001/Pokemon-FireRed-3DS`. Thread safety rules are in
 [THREADS.md](THREADS.md), presentation passes in [RENDERING.md](RENDERING.md), the 3D Voxel &
-HD-2D world in [VOXEL_ENGINE.md](VOXEL_ENGINE.md), and the native 16:9 UI in
-[VITA_UI.md](VITA_UI.md).
+5-target HD-2D world in [VOXEL_ENGINE.md](VOXEL_ENGINE.md), the complete native 16:9 UI in
+[VITA_UI.md](VITA_UI.md), and clean externalized payload packaging in
+[WEB_BUILDER.md](WEB_BUILDER.md).
 
-## Layers (Sub-Fase F7b-1 baseline)
+## Layers (Phase F7 + `PORT_EXTERNAL_ASSETS` active)
 
 ```
 +----------------------------------------------------------------------------+
@@ -20,8 +21,14 @@ HD-2D world in [VOXEL_ENGINE.md](VOXEL_ENGINE.md), and the native 16:9 UI in
 |   GBA hardware emulated in RAM: src/platform/bios.c, dma.c, cgb_audio.c    |
 |   Gameplay extras metadata: src/platform/fr3ds/fr_extras.c                 |
 +----------------------------------------------------------------------------+
+| Externalized Game Data (PORT_EXTERNAL_ASSETS -> app0:fireredvita.pak)      |
+|   vita/vita.lds.in NOLOAD reservations (.vita_gamedata, scripts, songs)    |
+|   gen_*_bundle.py + gen_map_data.py + gen_asset_table.py -> fireredvita.pak|
+|   Loaded & ASLR-relocated at boot: vita_pak.c, vita_data.c, vita_bundles.c,|
+|     vita_map_loader.c, vita_assets.c (Port_ResolveAssetPointer* stubs)     |
++----------------------------------------------------------------------------+
 | Platform side: src/platform/{gba_fast_draw*,widescreen}.c, vita/, voxel/,  |
-|                ui/ (Stage 2 active)                                        |
+|                ui/ (Complete Stage 2 active; Stage 1 3DS UI retired)       |
 |   vita_main.c      main() -> MainThread_Boot / MainThread_Run (Core 0),    |
 |                    GameThread / VBlankIntrWait (Core 1), SoftReset barrier |
 |   gba_fast_draw*.c software GBA PPU (288-px lines, Core 2 workers + NEON)  |
@@ -31,10 +38,10 @@ HD-2D world in [VOXEL_ENGINE.md](VOXEL_ENGINE.md), and the native 16:9 UI in
 |   Kanto 640-metatile / 7-palette /  |   src/platform/vita/: GameFrame,     |
 |   32-bit attr world, chunks, atlas, |   GAME_THREAD_ONLY tripwire, clocks, |
 |   Kanto VXB7 buildings, relief,     |   controls, stage scenes, day/night, |
-|   trees, signs, lamps, lighting,    |   extras, VitaPerf, saves, Nuzlocke  |
-|   HD-2D shaders, voxel_room.c,      |   src/platform/ui/ (Stage 2 active): |
-|   entities, follower, 6 wilds,      |   960x544 Native 16:9 Stitch UI      |
-|   3D battle & Kanto/Sevii 3D Fly    |   (FireRed GBA + 5 themes, UiDrawList)|
+|   trees, signs, lamps, lighting,    |   extras (HD-2D OFF/ON), VitaPerf,   |
+|   5-target HD-2D shaders,           |   saves, Nuzlocke                    |
+|   voxel_room.c, entities, follower, |   src/platform/ui/ (Complete F7a-F7c)|
+|   6 wilds, half-res 3D battle & Fly |   960x544 Native 16:9 Stitch UI      |
 +-------------------------------------+--------------------------------------+
 | VitaSDK · vitaGL (SceGxm) · SDL2 (audio device, threads, timers)           |
 +----------------------------------------------------------------------------+
@@ -57,16 +64,16 @@ Modeled after `pokeemerald-vita-3ds`:
    safe stop-pointer arithmetic after `gamebss` so `vita-elf-create` never drops the `__stop_gamebss`
    relocation at the end of the `RW` program header segment.
 5. Public cross-layer headers under `include/platform/` (`game_frame.h`, `voxel_snapshot.h`,
-   `game_thread.h`, `ui.h`, `vita_daynight.h`, `vita_extras.h`, `vita_controls.h`, `widescreen.h`),
-   keeping `#ifdef PORT_BRIDGE` sites in `src/*.c` intact for clean upstream merges while folding
-   no-op `0005-port-hooks.patch` stubs into `static inline` identity helpers in
-   `src/platform/compat/port_platform.h`.
-6. **Memory pools (upgraded in Phase F5a):** `vita_platform.c` reserves `_newlib_heap_size_user`
-   (`64 MiB`), and `vita_main.c` calls `vglInitWithCustomSizes` with `VGL_POOL_BYTES` (`8 MiB`),
-   `VGL_RAM_BYTES` (`64 MiB`), `VGL_CDRAM_BYTES` (`88 MiB`), and `VGL_PHYCONT_BYTES` (`8 MiB`) to
-   accommodate simultaneous 3D Voxel caches, triple-buffered HD-2D FBOs
-   (`VOXEL_POST_TARGET_BUFFERS`), and the future Stage 2 Native 16:9 UI RGBA8888 texture
-   (`UI_TEX_W` x `UI_TEX_H`).
+   `game_thread.h`, `ui.h`, `vita_daynight.h`, `vita_extras.h`, `vita_controls.h`, `widescreen.h`,
+   `port_assets.h`, `vita_pak.h`), keeping `#ifdef PORT_BRIDGE` sites in `src/*.c` intact for clean
+   upstream merges while resolving externalized `INCBIN` stubs via `Port_ResolveAssetPointer*` when
+   `PORT_EXTERNAL_ASSETS` is defined (`src/platform/compat/port_platform.h` + `vita_assets.c`).
+6. **Memory pools (Phase F5a+):** `vita_platform.c` reserves `_newlib_heap_size_user` (`64 MiB`),
+   and `vita_main.c` calls `vglInitWithCustomSizes` with `VGL_POOL_BYTES` (`8 MiB`), `VGL_RAM_BYTES`
+   (`64 MiB`), `VGL_CDRAM_BYTES` (`88 MiB`), and `VGL_PHYCONT_BYTES` (`8 MiB`), clamped at boot to
+   available free memory (`ClampPoolBytes`) to accommodate simultaneous 3D Voxel caches,
+   triple-buffered 5-target HD-2D FBOs (`VOXEL_POST_TARGET_BUFFERS`), and the Stage 2 Native 16:9
+   UI RGBA8888 texture (`UI_TEX_W` x `UI_TEX_H`).
 7. Upstream base pinned to `pret/pokefirered` (`037335f4c725d7c9aecdac87066f2002b4bd7e14`)
    and `NachoGonzalez2001/Pokemon-FireRed-3DS` (`2d7c8ec`, v0.5.2).
 
@@ -79,32 +86,38 @@ checked by `tools/core_boundary/check_core_boundary.py`):
 1. `VitaPlatform_PinCurrentThread("MainThread", 0)` pins Core 0, then `VitaPlatform_Init()` creates
    `ux0:data/FRVITA/` and `ux0:data/FRVITA/saves/`, configures 444/222/222/166 MHz clocks via
    `scePower*`, and initializes `VitaInput_Init()` (`VitaPerf_Init()` follows immediately).
-2. `InitVideo()` configures vitaGL (`vglSetupGarbageCollector`, `vglSetupRuntimeShaderCompiler`,
+2. Under `PORT_EXTERNAL_ASSETS`, `VitaData_Init()`, `VitaBundles_Init()`, `VitaMaps_Init()`, and
+   `VitaAssets_Init()` mount `app0:fireredvita.pak`, verify `engine/abi.bin`, load and ASLR-relocate
+   `.vita_gamedata`, scripts, songs, and `maps/layouts.bin`, and map `assets/asset_index.bin` before
+   any game or UI data is touched.
+3. `InitVideo()` configures vitaGL (`vglSetupGarbageCollector`, `vglSetupRuntimeShaderCompiler`,
    `vglUseLowPrecision`, `vglUseVramForUSSE`, `vglUseCachedMem`, `vglUseTripleBuffering`), calls
-   `vglInitWithCustomSizes(...)` (`64 MiB` RAM / `88 MiB` CDRAM), and creates the 3-slot
-   `GL_TEXTURE_2D` ring (`sGameTextureRing`, `288x160`).
-3. `VoxelRenderer_Init()` initializes Core 2 voxel workers, chunk VBO pool, and Kanto datasets.
-4. `InitAudio()` opens an SDL2 48 kHz stereo audio stream (`SDL_OpenAudioDevice` +
+   `vglInitWithCustomSizes(...)` (clamped from `64 MiB` RAM / `88 MiB` CDRAM), and creates the
+   3-slot `GL_TEXTURE_2D` ring (`sGameTextureRing`, `288x160`).
+4. `VoxelRenderer_Init()` initializes Core 2 voxel workers, chunk VBO pool, and Kanto datasets.
+5. `InitAudio()` opens an SDL2 48 kHz stereo audio stream (`SDL_OpenAudioDevice` +
    `SDL_NewAudioStream`) feeding `cgb_audio_init` and `Platform_QueueAudio`.
-5. `VitaExtras_Init()` loads `settings.txt` and populates `sFastSettings` (`VitaExtras_GetFast`),
-   `VitaControls_Init()` loads physical button remaps and active save slot (`1..3`),
-   `FrVitaBridge_ResetEmulatedHardware()` clears emulated GBA registers/VRAM/OAM/PLTT,
-   `FrVitaBridge_SaveInit()` (`Port_SaveInit`) loads `VitaControls_GetSavePath()` into `FLASH_BASE`,
-   `VitaNuzlocke_Init()` loads `ux0:data/FRVITA/nuzlocke_slotN.bin`, and `Ui_Init()` loads
-   `assets/ui2/ui_atlas.bin` (`UiAssets_Load`) and allocates the `1024x2048` RGBA8888 texture.
-6. `VitaReset_TakeBootSnapshot()` captures `gamedata` and `gamebss` immediately before spawning
+6. `VitaExtras_Init()` loads `settings.txt` (migrating legacy `voxel_hd2d` `0..3` values to `0/1`)
+   and populates `sFastSettings` (`VitaExtras_GetFast`), `VitaControls_Init()` loads physical button
+   remaps and active save slot (`1..3`), `FrVitaBridge_ResetEmulatedHardware()` clears emulated GBA
+   registers/VRAM/OAM/PLTT, `FrVitaBridge_SaveInit()` (`Port_SaveInit`) loads
+   `VitaControls_GetSavePath()` into `FLASH_BASE`, `VitaNuzlocke_Init()` loads
+   `ux0:data/FRVITA/nuzlocke_slotN.bin`, and `Ui_Init()` loads `assets/ui2/ui_atlas.bin`
+   (`UiAssets_Load`) and allocates the `1024x2048` RGBA8888 texture.
+7. `VitaReset_TakeBootSnapshot()` captures `gamedata` and `gamebss` immediately before spawning
    `SDL_CreateThreadWithStackSize(GameThread, "AgbMain", GAME_THREAD_STACK_SIZE, NULL)` on Core 1,
    where `GameThread_Register()` records the Core 1 stack range for `GAME_THREAD_ONLY()`.
 
-## Frame lifecycle (Sub-Fase F7b-1 active + Phases F7b-2–F7c targets)
+## Frame lifecycle (Phase F7 complete)
 
 On Core 1 inside `VBlankIntrWait()` (`src/platform/vita/vita_main.c`):
 - `GbaEngine_StepVCount()` triggers VCount match interrupts (`m4aSoundVSync`), `RunVBlank()` sets
   `REG_VCOUNT` / `DISPSTAT_VBLANK` / `INTR_FLAG_VBLANK`, runs VBlank DMAs, invokes `gIntrTable`
   VBlank handler, and clears VBlank, and `GbaEngine_StepHBlankScanlines()` dispatches per-scanline
   HBlank DMAs/IRQs and publishes Core 1 register captures.
-- `Ui_Tick()` drives the Stage 2 960x544 native UI screen stack (`gUiHubScreen`, `gUiOptionsScreen`,
-  `gUiNuzlockeScreen`), Kanto/Sevii zone signs (`UiSign_Draw`), and overworld/starter window mirrors
+- `Ui_Tick()` drives the full Stage 2 960x544 native UI stack (Hub, Options, Nuzlocke, Party, Bag,
+  Pokédex, Town & Fly Map, Trainer Card, Mart, Bill's PC, Player's PC, Naming, Easy Chat, Battle
+  HUD), Kanto/Sevii zone signs (`UiSign_Draw`), and overworld/starter window mirrors
   (`UiMirror_Draw`), publishing lock-free vertex quads (`UiDraw_Publish`) for Core 0 `Ui_Render()`.
 - `VoxelFlyGame_Tick()` advances Kanto/Sevii 3D Fly state and publishes the triple-buffered
   `VoxelFlySnapshot` ring.

@@ -1,15 +1,16 @@
 # Building
 
-Type: guide · Audience: developers · Status: current (default, `-Probe` and `-Locale es` builds)
-Verified against: default, `-Probe` and `-Locale es -Rom` builds, `core_boundary` & `doc_check` (2026-11-23)
+Type: guide · Audience: developers · Status: current (`PORT_EXTERNAL_ASSETS`, default, `-Probe` and `-Locale es` builds)
+Verified against: `v0.1` default, `-Probe` and `-Locale es -Rom` builds, `core_boundary`, `doc_check` & `release_audit` (2026-12-02)
 
-> **Phase F6 build status:** Root `CMakeLists.txt` drives Modern target-based Vita builds with
-> `VITA_CORE_BOUNDARY=ON`, `VITA_PARALLEL_DRAW=ON` (Core 2 `DrawWorkerMain` + NEON, prioritized
-> at `144`), `VITA_VOXEL_3D=ON` (`-DCTR_VOXEL_ENABLED=1 -DVOXEL_SUPPORTED`, `--require-voxel-workers`
-> across Core 2 `VoxelChunkWorkerMain` `176` & `VoxelBuildingIoWorkerMain` `180`), and
-> `VITA_DOC_CHECK=ON`, producing both `build-vita/pokefirered.vpk` (`7.80 MiB`) and
-> `build-vita-probe/pokefirered.vpk` (`7.81 MiB`, `build_vita.ps1 -Probe`) with `app0:voxel/`
-> datasets cleanly (pending real PS Vita hardware smoke/bench tests).
+> **Build architecture (`PORT_EXTERNAL_ASSETS` + Phase F7):** Root `CMakeLists.txt` drives
+> dual-link target-based Vita builds (`pokefirered_image` + clean NOLOAD `eboot.bin` +
+> `fireredvita.pak`) with `VITA_CORE_BOUNDARY=ON`, `VITA_PARALLEL_DRAW=ON` (Core 2 `DrawWorkerMain`
+> + NEON, prioritized at `144`), `VITA_VOXEL_3D=ON` (`-DCTR_VOXEL_ENABLED=1 -DVOXEL_SUPPORTED`,
+> `--require-voxel-workers` across Core 2 `VoxelChunkWorkerMain` `176` &
+> `VoxelBuildingIoWorkerMain` `180`), and `VITA_DOC_CHECK=ON`, producing `build-vita/pokefirered.vpk`,
+> `build-vita-es/pokefirered.vpk`, and `build-vita-probe/pokefirered.vpk` (`build_vita.ps1 -Probe`)
+> with `app0:voxel/` and `app0:fireredvita.pak` cleanly (pending full PS Vita hardware validation).
 
 The repository path must not contain spaces or non-ASCII accents (`make` and decompilation rules
 cannot handle them cleanly), e.g. `C:\FireRed\pokefirered-vita`.
@@ -32,21 +33,20 @@ Matching the proven `pokeemerald-vita-3ds` setup:
    Verify with `arm-vita-eabi-gcc --version` and `vdpm list` (`vitaGL` pulls `vitashark`,
    `libmathneon`, `SceShaccCgExt`, and `taihen`).
 
-## Observed Phase F6 build configuration (`build-vita/` & `build-vita-probe/`)
+## Build output (`PORT_EXTERNAL_ASSETS` dual-link)
 
-The Phase F6 default build (`VITA_VOXEL_3D=ON`) and `-Probe` build (`-DVITA_GPU_PROBE=ON`) produce:
+Default (`build-vita/`), Spanish (`build-vita-es/`), and `-Probe` (`build-vita-probe/`) builds share:
 - App metadata: Title ID `PKFR00001`, Name `"FireRed Vita"`, Version `"00.10"`, `VITA_MKSFOEX_FLAGS`
   including `-d ATTRIBUTE2=12` (extended user memory).
-- Split compile targets:
-  - `game_side` -> relocatable `game_combined.o` (renaming `.data` -> `gamedata` `0x000083` B, `.bss` ->
-    `gamebss` `0x0d52e4` B for `vita_reset.c`).
-  - `generated/game_data.o` -> assets object file (`7,355,548` B / `7.01 MiB` with `.rodata` renamed `.data` by
-    CMake `arm-vita-eabi-objcopy` for relocatable pointers), linked alongside `vita/vita_link.sh`
-    segment gap padding.
-  - Default `build-vita/pokefirered` (`.text` `0x316968` B, `.rodata` `0x500634` B, `.bss` `0x1159e78` B, `.noinit` `0x000004` B) -> `pokefirered.velf` -> `eboot.bin`
-    (`7,527,776` B) -> `pokefirered.vpk` (`8,179,129` B, `7.80 MiB`).
-  - Probe `build-vita-probe/pokefirered` (`.text` `0x31950c` B, `.rodata` `0x5026ec` B, `.bss` `0x116c7b8` B, `.noinit` `0x000004` B) -> `eboot.bin` (`7,541,360` B) -> `pokefirered.vpk` (`8,192,749` B, `7.81 MiB`).
-- Active defines: `-DNONMATCHING -DPORTABLE -DPORT_BRIDGE -DPLATFORM_VITA -DRENDERER_FAST_DRAW -DMODERN=1 -DUBFIX -DCTR_VOXEL_ENABLED=1 -DVOXEL_SUPPORTED -DVITA_PARALLEL_DRAW -DFIRERED -DREVISION=1 -DENGLISH`.
+- Split compile targets (`PORT_EXTERNAL_ASSETS`):
+  - `game_side` -> relocatable `game_combined.o` (renaming `.data` -> `gamedata`, `.bss` ->
+    `gamebss` for `vita_reset.c`).
+  - `generated/game_data.o` -> assets object file linked into `pokefirered_image` (with `.rodata`
+    renamed `.data` by CMake `arm-vita-eabi-objcopy` for relocatable pointers), from which
+    `tools/vita_pak/` extracts `.vita_gamedata`, scripts, songs, `maps/layouts.bin`, and
+    `assets/asset_index.bin` into `fireredvita.pak`, while the shipping `pokefirered` ELF links with
+    NOLOAD reservations (`vita/vita.lds.in`).
+- Active defines: `-DNONMATCHING -DPORTABLE -DPORT_BRIDGE -DPLATFORM_VITA -DPORT_EXTERNAL_ASSETS -DRENDERER_FAST_DRAW -DMODERN=1 -DUBFIX -DCTR_VOXEL_ENABLED=1 -DVOXEL_SUPPORTED -DVITA_PARALLEL_DRAW -DFIRERED -DREVISION=1 -DENGLISH`.
 
 ## Build workflow (Phase F1 active)
 
@@ -98,7 +98,7 @@ applied) and configures CMake there with `-DVITA_DOC_CHECK=OFF`. See
 |---|---|---|
 | `-DVITA_LOGGING=ON/OFF` | Buffered `VITA_LOG` to `ux0:data/FRVITA/debug.log` | `OFF` (active) |
 | `-DVITA_TELEMETRY=ON/OFF` | Buffered `VitaPerf` CSV/summary (`perf_frames.csv`, `perf_summary.txt`, `ui_stall.log`) | `OFF` (active option; F2a `.bss` guard) |
-| `-DVITA_GPU_PROBE=ON/OFF` | Scene-boundary `glFinish` GPU timers + automatic `OFF/LOW/MED/HIGH` HD-2D pass benchmark (`build_vita.ps1 -Probe`, implies `VITA_TELEMETRY`) | `OFF` (enabled via `-Probe` in Phase F6) |
+| `-DVITA_GPU_PROBE=ON/OFF` | Scene-boundary `glFinish` GPU timers + automatic `HIGH` (unpaced + probed + pass masks) / `MED` / `LOW` / `OFF` HD-2D benchmark (`build_vita.ps1 -Probe`, implies `VITA_TELEMETRY`) | `OFF` (enabled via `-Probe`) |
 | `-DVITA_PARALLEL_DRAW=ON/OFF` | Offload scanline PPU + NEON BGR555->RGB565 to Core 2 workers | `ON` (active from Phase F4) |
 | `-DVITA_VOXEL_3D=ON/OFF` | Enable 3D Voxel overworld renderer, `app0:voxel/` packaging & Core 2 voxel workers (`VOXEL_SUPPORTED`, `CTR_VOXEL_ENABLED=1`) | `ON` (active from Phase F5a–F5b) |
 | `tools/core_boundary/check_core_boundary.py --strict` | Phase-aware check proving Core 0 / Core 2 never call `game_combined.o` or access `gamedata`/`gamebss` | Mandatory on build (`VITA_CORE_BOUNDARY=ON`, `--require-draw-workers` F4+, `--require-voxel-workers` F5a+) |
