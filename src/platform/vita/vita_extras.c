@@ -78,6 +78,16 @@ static int FindIntInList(const int *const values, const int count, const int val
     return fallbackIdx;
 }
 
+// What the code reads for a setting. The HD-2D option is OFF / ON in the menu and the file; the
+// renderer reads a VOXEL_HD2D_* level, and ON is HIGH (LOW and MED are left to the measuring
+// build's bench, VitaPerf_BenchLevel).
+static int32_t FastValueOf(const FastExtraId fastId, const int32_t value)
+{
+    if (fastId == FAST_EXTRA_VOXEL_HD2D)
+        return value != 0 ? VOXEL_HD2D_HIGH : VOXEL_HD2D_OFF;
+    return value;
+}
+
 static void SyncFastSettings(void)
 {
     const SettingEntry *s;
@@ -111,8 +121,9 @@ static void SyncFastSettings(void)
                      (s = FindSetting("voxel_battle")) != NULL ? (s->value != 0 ? 1 : 0) : 0, __ATOMIC_RELAXED);
     __atomic_store_n(&sFastSettings[FAST_EXTRA_VOXEL_FPS],
                      (s = FindSetting("voxel_fps")) != NULL ? (s->value != 0 ? 1 : 0) : 0, __ATOMIC_RELAXED);
+    const int32_t hd2dOpt = (s = FindSetting("voxel_hd2d")) != NULL ? s->value : 1;
     __atomic_store_n(&sFastSettings[FAST_EXTRA_VOXEL_HD2D],
-                     (s = FindSetting("voxel_hd2d")) != NULL ? s->value : VOXEL_HD2D_OFF, __ATOMIC_RELAXED);
+                     FastValueOf(FAST_EXTRA_VOXEL_HD2D, hd2dOpt), __ATOMIC_RELAXED);
     __atomic_store_n(&sFastSettings[FAST_EXTRA_VOXEL_BLOOM],
                      (s = FindSetting("voxel_bloom")) != NULL ? s->value : 0, __ATOMIC_RELAXED);
     __atomic_store_n(&sFastSettings[FAST_EXTRA_VOXEL_SKY_BLOOM],
@@ -173,36 +184,51 @@ void VitaExtras_Init(void)
 {
     FILE *file = fopen(SETTINGS_PATH, "r");
     char line[SETTINGS_KEY_MAX + 16];
+    bool hd2dRead = false;
 
     sSettingCount = 0;
-    if (file == NULL)
+    if (file != NULL)
     {
-        SyncFastSettings();
-        return;
-    }
-    while (fgets(line, sizeof(line), file) != NULL)
-    {
-        char *equals = strchr(line, '=');
-        if (equals == NULL || equals == line)
-            continue;
-        *equals = '\0';
-        const char *const key = CanonicalKey(line);
-        if (key == NULL || strlen(key) >= SETTINGS_KEY_MAX)
-            continue;
-        const int32_t val = atoi(equals + 1);
-        SettingEntry *existing = FindSetting(key);
-        if (existing != NULL)
+        while (fgets(line, sizeof(line), file) != NULL)
         {
-            existing->value = val;
-            continue;
+            char *equals = strchr(line, '=');
+            if (equals == NULL || equals == line)
+                continue;
+            *equals = '\0';
+            const char *const key = CanonicalKey(line);
+            if (key == NULL || strlen(key) >= SETTINGS_KEY_MAX)
+                continue;
+            int32_t val = atoi(equals + 1);
+            if (strcmp(key, "voxel_hd2d") == 0)
+            {
+                // Files from before the OFF / ON option hold OFF, LOW, MED or HIGH (0-3): any level is ON.
+                hd2dRead = true;
+                val = (val != 0) ? 1 : 0;
+            }
+            SettingEntry *existing = FindSetting(key);
+            if (existing != NULL)
+            {
+                existing->value = val;
+                continue;
+            }
+            if (sSettingCount >= SETTINGS_MAX)
+                continue;
+            snprintf(sSettings[sSettingCount].key, SETTINGS_KEY_MAX, "%s", key);
+            sSettings[sSettingCount].value = val;
+            sSettingCount++;
         }
-        if (sSettingCount >= SETTINGS_MAX)
-            continue;
-        snprintf(sSettings[sSettingCount].key, SETTINGS_KEY_MAX, "%s", key);
-        sSettings[sSettingCount].value = val;
+        fclose(file);
+    }
+
+    // Files from before voxel_hd2d existed follow the legacy framerate rule (60 FPS -> OFF, 30 FPS -> ON);
+    // fresh configs default to ON (1).
+    if (!hd2dRead && sSettingCount < SETTINGS_MAX)
+    {
+        const SettingEntry *const fps = FindSetting("voxel_fps");
+        snprintf(sSettings[sSettingCount].key, SETTINGS_KEY_MAX, "%s", "voxel_hd2d");
+        sSettings[sSettingCount].value = (fps != NULL && fps->value != 0) ? 0 : 1;
         sSettingCount++;
     }
-    fclose(file);
     SyncFastSettings();
 }
 
@@ -256,6 +282,9 @@ void CtrSettings_SetInt(const char *const key, const int value)
     VitaExtras_Save();
 }
 
+// Return the stored option index, not sFastSettings: FastValueOf() maps keys like
+// voxel_hd2d (0/1) to renderer enum levels (e.g. VOXEL_HD2D_HIGH = 3), which would
+// break UI option selection and bounds checks.
 int32_t VitaExtras_Get(const char *const key)
 {
     return (int32_t)CtrSettings_GetInt(key, 0);
@@ -321,7 +350,6 @@ bool VitaExtras_IsClassicGbaUi(void)
 // ---------------- FireRed Core 1 cheat / enhancement actions & Options table ----------------
 
 const char *const gVitaExtrasOffOn[2] = { UI_N("OFF"), UI_N("ON") };
-static const char *const sHd2dVals[VOXEL_HD2D_COUNT] = { UI_N("OFF"), UI_N("LOW"), UI_N("MED"), UI_N("HIGH") };
 static const char *const sFpsVals[2] = { UI_N("30 FPS"), UI_N("60 FPS") };
 static const char *const sUiModeVals[2] = { UI_N("NATIVE 16:9"), UI_N("CLASSIC GBA") };
 static const char *const sThemeVals[6] = { UI_N("GBA"), UI_N("RED"), UI_N("EMERALD"), UI_N("CRYSTAL"), UI_N("TROPICAL"), UI_N("ROYAL") };
@@ -474,7 +502,7 @@ const VitaExtra gVitaExtras[] = {
     { VITA_TAB_GRAPHICS, UI_N("DISPLAY"), UI_N("UI THEME"),     "ui_theme",        6, 0, sThemeVals, NULL, NULL, NULL },
     { VITA_TAB_GRAPHICS, UI_N("3D WORLD"),UI_N("3D OVERWORLD"), "voxel",           2, 1, gVitaExtrasOffOn, NULL, NULL, NULL },
     { VITA_TAB_GRAPHICS, UI_N("3D WORLD"),UI_N("3D FRAMERATE"), "voxel_fps",       2, 0, sFpsVals, NULL, NULL, NULL },
-    { VITA_TAB_GRAPHICS, UI_N("HD-2D"),   UI_N("HD-2D PRESET"), "voxel_hd2d",      VOXEL_HD2D_COUNT, VOXEL_HD2D_OFF, sHd2dVals, NULL, NULL, NULL },
+    { VITA_TAB_GRAPHICS, UI_N("HD-2D"),   UI_N("HD-2D"),        "voxel_hd2d",      2, 1, gVitaExtrasOffOn, NULL, NULL, NULL },
     { VITA_TAB_GRAPHICS, UI_N("HD-2D"),   UI_N("CAMERA ANGLE"), "voxel_fov",       2, 0, sPitchLabels, NULL, NULL, NULL },
     { VITA_TAB_GRAPHICS, UI_N("HD-2D"),   UI_N("CAMERA ZOOM"),  "voxel_zoom",      4, 1, sZoomLabels, NULL, ActStepZoom, NULL },
     { VITA_TAB_GRAPHICS, UI_N("HD-2D"),   UI_N("WORLD BLOOM"),  "voxel_bloom",    11, 0, sBloomVals, NULL, NULL, NULL },

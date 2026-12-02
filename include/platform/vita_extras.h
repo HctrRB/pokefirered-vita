@@ -76,12 +76,14 @@ typedef enum
     FAST_EXTRA_UI_MODE,         // 0 = NATIVE 16:9, 1 = CLASSIC GBA
     FAST_EXTRA_VISIBLE_WILD,    // 0 = OFF, 1..3 visible wild Pokemon density
     FAST_EXTRA_ENCOUNTER_RATE,  // 0 = NORMAL, 1 = OFF, 2 = 1/4, 3 = 1/2, 4 = 2X
-    FAST_EXTRA_VOXEL_HD2D,      // VOXEL_HD2D_*: 0 = OFF, 1 = LOW, 2 = MED, 3 = HIGH
+    FAST_EXTRA_VOXEL_HD2D,      // VOXEL_HD2D_* level: OFF, or HIGH for the option's ON (key voxel_hd2d, 0 / 1)
     FAST_EXTRA_VOXEL_FOV,       // camera pitch preset
     FAST_EXTRA_VOLUME,          // 0..10 master audio volume
     FAST_EXTRA_COUNT
 } FastExtraId;
 
+// The renderer's HD-2D levels. The GRAPHICS -> HD-2D option (voxel_hd2d) is OFF / ON, ON being HIGH;
+// LOW and MED are only reached by the measuring build's bench. Independent of the framerate.
 enum
 {
     VOXEL_HD2D_OFF = 0,

@@ -79,12 +79,16 @@ Adopted from `pokeemerald-vita-3ds`:
    - Skip redundant `glClear` on `bloomA` when the bright pass runs opaque, and skip the bloom/Kawase
      chain whenever `brightGain <= 0.0f` and no sky bloom or light shafts are active (`F1b`).
    - `vglUseLowPrecision(GL_TRUE)` compiles all floats to `half` (never depend on `highp` in
-     fragment shaders). Compute post-processing UVs/DoF/vignette in the vertex shader via
-     `DrawQuad` (`voxel_hd2d_shader.c`), evaluate light shafts in a 512x1 1D
-     LUT (`VoxelHd2dShader_ShaftLut`), use `RGB565` (with `RGBA5551` fallback) for fast scene FBOs
-     (`F8`), run quarter-res `240x136` wide blur (`F6`), render `480x272` 3D battle stages (`F10`),
-     use 3 post-target FBO buffers (`VOXEL_POST_TARGET_BUFFERS` = `3`), and pace steady-state 3D on
-     a single hardware-vblank clock.
+     fragment shaders). Compute post-processing UVs/DoF/vignette in the vertex shader via a static
+     quad VBO (`sQuadVbo`, `voxel_hd2d_shader.c`) and a `16x9` vignette grid (`VoxelHd2dShader_CompositePacked`),
+     evaluate 2-row shaft profiles inside a 32-row band above the `960x544` world (`VOXEL_DIORAMA_TEX_H`
+     = `576`, `VoxelHd2dShader_ShaftLutBand`), pack the `480x272` downsample + 4-row replicated gap
+     (`VoxelHd2dShader_DownsampleRow`) + `240x136` bloom source (`VoxelHd2dShader_BrightPassBox4`)
+     into one `480x412` band target (`VOXEL_BAND_TEX_H`), blur bloom in 1 pass (`VoxelHd2dShader_Kawase8Band`),
+     fold DoF/overlay/bloom into a `480x272` pack pass (`VoxelHd2dShader_Pack`, 5 render targets per
+     field frame in `HD-2D ON` / `HIGH`), render `480x272` 3D battle stages directly (`battleHalf`
+     with texel-center clamping `clampSrc`), use 3 post-target FBO buffers (`VOXEL_POST_TARGET_BUFFERS`
+     = `3`), and pace steady-state 3D on a single hardware-vblank clock.
 4. **Skip Pass 6 GBA overlay with Native 16:9 UI (Phase F7, [VITA_UI.md](VITA_UI.md)):**
    - `ui_mirror.c`, `ui_sign.c`, and `ui_battle_hud.c` render dialogues, choices, Kanto signs, and
      the battle HUD in Pass 7 (`Ui_Render`), skipping Pass 6 scanline rendering (`5–18 ms/frame`

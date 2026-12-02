@@ -1074,7 +1074,7 @@
   "Give up": [
    "src/platform/ui/ui_scr_forget.c"
   ],
-  "Glow of bright parts of the world (0 = off). Needs HD-2D MED or HIGH.": [
+  "Glow of bright parts of the world (0 = off). Needs HD-2D ON.": [
    "src/platform/ui/ui_scr_options.c"
   ],
   "Go to OK": [
@@ -1099,9 +1099,6 @@
    "src/platform/ui/ui_scr_card.c"
   ],
   "HD-2D": [
-   "src/platform/vita/vita_extras.c"
-  ],
-  "HD-2D PRESET": [
    "src/platform/vita/vita_extras.c"
   ],
   "HEAVIEST": [
@@ -1406,9 +1403,6 @@
   ],
   "LOW": [
    "src/platform/vita/vita_extras.c"
-  ],
-  "LOW: sway, relief, particles. MED/HIGH: + bloom, shafts, grade.": [
-   "src/platform/ui/ui_scr_options.c"
   ],
   "LT. SURGE": [
    "src/platform/ui/ui_scr_card.c"
@@ -2178,6 +2172,9 @@
   "Release this POKéMON?": [
    "src/platform/ui/ui_scr_pc.c"
   ],
+  "Relief, sway, particles, bloom, light shafts and colour grade.": [
+   "src/platform/ui/ui_scr_options.c"
+  ],
   "Remap": [
    "src/platform/ui/ui_scr_options.c"
   ],
@@ -2476,10 +2473,10 @@
   "Stats and moves are unknown while inside the EGG.": [
    "src/platform/ui/ui_scr_party.c"
   ],
-  "Sun and moon light shafts (5 = normal). Needs HD-2D MED or HIGH.": [
+  "Sun and moon light shafts (5 = normal). Needs HD-2D ON.": [
    "src/platform/ui/ui_scr_options.c"
   ],
-  "Sun and moon sky glow (5 = normal). Needs HD-2D MED or HIGH.": [
+  "Sun and moon sky glow (5 = normal). Needs HD-2D ON.": [
    "src/platform/ui/ui_scr_options.c"
   ],
   "Swap here": [

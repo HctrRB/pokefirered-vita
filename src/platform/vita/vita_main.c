@@ -710,7 +710,7 @@ static void __attribute__((noinline)) MainThread_Run(void)
         /* Single-clock hardware-vblank 3D pacing: only sleep on Core 1's semaphore in 2D modes or
          * initial bring-up; in steady-state 3D, let the 3-buffer SceGxm display queue pace swaps. */
         double semWaitMs = 0.0;
-        if (!prevVoxelActive)
+        if (!prevVoxelActive && !VitaPerf_BenchUnpaced())
         {
             const double waitStartMs = VitaPerf_NowMs();
             const int32_t waitRes = SDL_SemWaitTimeout(sFrameReadySem, FRAME_WAIT_TIMEOUT_MS);
@@ -754,7 +754,7 @@ static void __attribute__((noinline)) MainThread_Run(void)
 #endif
         if (didPresent3D)
         {
-            eglSwapInterval(NULL, is30FpsLocked ? 2 : 1);
+            eglSwapInterval(NULL, VitaPerf_BenchUnpaced() ? 0 : (is30FpsLocked ? 2 : 1));
 #ifdef VOXEL_SUPPORTED
             VoxelRenderer_SwapBuffers();
 #endif

@@ -135,10 +135,23 @@ static GLuint sWeatherAtlasTex = 0;
 // ---- Downscaled Scratch Diorama Blur (DoF) & HD-2D Bloom FBOs ----
 #define VOXEL_DIORAMA_FBO_W 960
 #define VOXEL_DIORAMA_FBO_H 544
+// The scene textures and depth: the world's 544 rows plus one row of 32-px tiles above them, where
+// HIGH draws the shaft profiles (VOXEL_SHAFT_BAND_Y) inside the world scene instead of in targets
+// of their own. Nothing reads past row 543 otherwise (vMax is renderH over this height).
+#define VOXEL_DIORAMA_TEX_H 576
+#define VOXEL_SHAFT_BAND_Y  VOXEL_DIORAMA_FBO_H
 #define VOXEL_SCRATCH_FBO_W 480
 #define VOXEL_SCRATCH_FBO_H 272
 #define VOXEL_BLOOM_FBO_W   240
 #define VOXEL_BLOOM_FBO_H   136
+// HIGH's half-resolution target with the bloom source as a band above the downsample
+// (rows VOXEL_BLOOM_BAND_Y up), so the bright pass, sky bloom and shafts are drawn in the
+// downsample's scene instead of a 240x136 target of their own. Between them, VOXEL_BAND_GAP rows
+// repeat the downsample's top row: the wide blur's taps reach about 2 texels past it, and there
+// they must read what the clamp of the downsample's own target gave, not the bloom.
+#define VOXEL_BAND_GAP      4
+#define VOXEL_BLOOM_BAND_Y  (VOXEL_SCRATCH_FBO_H + VOXEL_BAND_GAP)
+#define VOXEL_BAND_TEX_H    (VOXEL_BLOOM_BAND_Y + VOXEL_BLOOM_FBO_H)
 #define VOXEL_POST_TARGET_BUFFERS 3u
 
 // Triple-buffered post-processing targets match vitaGL's 3-buffer SceGxm display queue
@@ -159,6 +172,9 @@ typedef struct
     GLuint bloomTexA;
     GLuint bloomFboB;
     GLuint bloomTexB;
+    // HIGH: downsample + bloom source band (VOXEL_BAND_TEX_H); 0 when it could not be made.
+    GLuint bandFbo;
+    GLuint bandTex;
 } PostRenderTargets;
 
 static PostRenderTargets sPostTargets[VOXEL_POST_TARGET_BUFFERS];
@@ -177,7 +193,8 @@ static int32_t sMenuBgShafts = 5;
 static int32_t sMenuBgFov = 0;
 static int32_t sMenuBgZoom = 100;
 
-// GRAPHICS -> HD-2D (voxel_hd2d), independent of the framerate:
+// The HD-2D level, independent of the framerate. GRAPHICS -> HD-2D (voxel_hd2d) offers OFF and ON
+// (= HIGH); LOW and MED stay for the measuring build's bench:
 //   OFF  classic renderer;
 //   LOW  the world's HD-2D effects (relief, sway, flowers, particles, fireflies, surface FX), no post;
 //   MED  + the post pass at its light settings (RGBA5551 scene, no wide blur, softer bloom/grade);
@@ -4332,11 +4349,11 @@ static bool VerifyFboComplete(GLuint *const fboOut, const char *const name)
 
 static bool InitPostTargets(PostRenderTargets *const t)
 {
-    t->dioramaColorTex = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_FBO_H, GL_NEAREST, GL_UNSIGNED_BYTE);
-    t->dioramaColorTexFast = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_FBO_H, GL_NEAREST, GL_UNSIGNED_SHORT_5_6_5);
+    t->dioramaColorTex = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_TEX_H, GL_NEAREST, GL_UNSIGNED_BYTE);
+    t->dioramaColorTexFast = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_TEX_H, GL_NEAREST, GL_UNSIGNED_SHORT_5_6_5);
     glGenRenderbuffers(1, &t->dioramaDepthRb);
     glBindRenderbuffer(GL_RENDERBUFFER, t->dioramaDepthRb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_FBO_H);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_TEX_H);
 
     t->dioramaActiveTex = t->dioramaColorTex;
     AttachColorFbo(&t->dioramaFbo, t->dioramaActiveTex);
@@ -4352,7 +4369,7 @@ static bool InitPostTargets(PostRenderTargets *const t)
                 VITA_LOG("[VOXEL] RGB565 scene FBO incomplete (status=0x%04x); falling back to RGBA5551\n",
                          (unsigned)fastStatus);
                 glDeleteTextures(1, &t->dioramaColorTexFast);
-                t->dioramaColorTexFast = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_FBO_H,
+                t->dioramaColorTexFast = CreatePostColorTexture(VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_TEX_H,
                                                                 GL_NEAREST, GL_UNSIGNED_SHORT_5_5_5_1);
             }
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->dioramaActiveTex, 0);
@@ -4364,7 +4381,7 @@ static bool InitPostTargets(PostRenderTargets *const t)
     AttachColorFbo(&t->scratchFbo, t->scratchColorTex);
     const bool okScratch = VerifyFboComplete(&t->scratchFbo, "scratch");
 
-    t->blurTex = CreatePostColorTexture(VOXEL_BLOOM_FBO_W, VOXEL_BLOOM_FBO_H, GL_LINEAR, GL_UNSIGNED_BYTE);
+    t->blurTex = CreatePostColorTexture(VOXEL_SCRATCH_FBO_W, VOXEL_SCRATCH_FBO_H, GL_LINEAR, GL_UNSIGNED_BYTE);
     AttachColorFbo(&t->blurFbo, t->blurTex);
     const bool okBlur = VerifyFboComplete(&t->blurFbo, "blur");
 
@@ -4375,6 +4392,14 @@ static bool InitPostTargets(PostRenderTargets *const t)
     t->bloomTexB = CreatePostColorTexture(VOXEL_BLOOM_FBO_W, VOXEL_BLOOM_FBO_H, GL_LINEAR, GL_UNSIGNED_BYTE);
     AttachColorFbo(&t->bloomFboB, t->bloomTexB);
     const bool okBloomB = VerifyFboComplete(&t->bloomFboB, "bloomB");
+
+    // Optional: without it HIGH keeps the separate bloom and shaft targets.
+    t->bandTex = CreatePostColorTexture(VOXEL_SCRATCH_FBO_W, VOXEL_BAND_TEX_H, GL_LINEAR, GL_UNSIGNED_BYTE);
+    t->bandFbo = 0;
+    if (t->bandTex != 0)
+        AttachColorFbo(&t->bandFbo, t->bandTex);
+    if (t->bandFbo == 0 || !VerifyFboComplete(&t->bandFbo, "band"))
+        VITA_LOG("[VOXEL] Post band target not created, HIGH keeps its separate bloom target\n");
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -4861,8 +4886,11 @@ typedef struct
     int32_t holesLeft;                  // visible chunks still awaiting build (Core 2)
     VoxelFrameGrade grade;
     int32_t renderW, renderH;
+    // The world scene's viewport: renderW x renderH, or half of each for a 3D battle in HIGH
+    // (battleHalf: the stage is blurred whole, so it is drawn at the size it survives at).
+    int32_t worldW, worldH;
+    bool battleHalf;
     bool dioramaActive;                 // the 3D scene goes to the FBO for the depth of field
-    bool battleHalfRes;                 // 3D battle stage rasterized at 480x272 (F10)
     Hd2dPreset hd2dPreset;              // 0=OFF, 1=LOW (60 FPS), 2=HIGH (30 FPS)
     bool hd2dMarkedGrade;               // true=HD-2D cinematic grading, false=GBA faithful
     float playerScreenY;                // 0..1 screen Y of the player (focal plane center)
@@ -6505,12 +6533,16 @@ static void Frame_BeginPasses(VoxelFrame *const f, const GLuint defaultTargetFbo
     // every post effect, so DoF OFF silently lost bloom, sky bloom and shafts.
     const bool dioramaActive = sDioramaFboReady && (fadeAmount < 0.99f)
                              && (hd2dOn || (dioramaSetting && !isIndoor));
-    const bool battleHalfRes = dioramaActive && f->inBattle3D && hd2dOn && VoxelHd2dShader_Ready();
 
+    bool battleHalf = false;
     if (dioramaActive)
     {
         sPostTargetIndex = (sPostTargetIndex + 1u) % VOXEL_POST_TARGET_BUFFERS;
         PostRenderTargets *const pt = &sPostTargets[sPostTargetIndex];
+        // A 3D battle in HIGH: the stage is drawn at half size in the scene target's lower left and
+        // read from there by the post pass (Pass_DepthOfField), with no downsample.
+        battleHalf = f->inBattle3D && f->hd2dPreset == HD2D_PRESET_HIGH && pt->bandFbo != 0
+                  && VoxelHd2dShader_PackReady() && VoxelHd2dShader_BandReady();
         glBindFramebuffer(GL_FRAMEBUFFER, pt->dioramaFbo);
         const GLuint wantTex = (f->hd2dPreset == HD2D_PRESET_HIGH) ? pt->dioramaColorTex : pt->dioramaColorTexFast;
         if (wantTex != 0 && wantTex != pt->dioramaActiveTex)
@@ -6544,9 +6576,10 @@ static void Frame_BeginPasses(VoxelFrame *const f, const GLuint defaultTargetFbo
     }
 
     // 8. OpenGL Setup & Hardware Render Passes
-    const int32_t passW = battleHalfRes ? (renderW / 2) : renderW;
-    const int32_t passH = battleHalfRes ? (renderH / 2) : renderH;
-    glViewport(0, 0, passW, passH);
+    f->battleHalf = battleHalf;
+    f->worldW = battleHalf ? (renderW / 2) : renderW;
+    f->worldH = battleHalf ? (renderH / 2) : renderH;
+    glViewport(0, 0, f->worldW, f->worldH);
 
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixf(sViewState.proj);
@@ -6577,7 +6610,6 @@ static void Frame_BeginPasses(VoxelFrame *const f, const GLuint defaultTargetFbo
     f->renderW = renderW;
     f->renderH = renderH;
     f->dioramaActive = dioramaActive;
-    f->battleHalfRes = battleHalfRes;
 
     // Project player target onto screen Y [0..1] (top=0, bottom=1) so DoF focal plane tracks the player
     {
@@ -6636,6 +6668,8 @@ static void Pass_Ground(const VoxelFrame *const f)
     const int32_t visibleChunkCount = f->visibleCount;
     for (uint32_t cutPass = 0; cutPass < 2u; cutPass++)
     {
+        if (VitaPerf_PassSkipped((cutPass == 0u) ? VITA_PERF_PASS_GROUND : VITA_PERF_PASS_CUTOUTS))
+            continue;
         if (cutPass == 1u)
         {
             glEnable(GL_ALPHA_TEST);
@@ -6709,7 +6743,8 @@ static void Pass_Trees(const VoxelFrame *const f)
     // 2A-0: Opaque tree cores & ground plates with GL_ALPHA_TEST OFF so SGX543 HSR rejects hidden trees
     glDisable(GL_ALPHA_TEST);
 
-    for (int32_t i = 0; i < visibleChunkCount; i++)
+    const bool drawCores = !VitaPerf_PassSkipped(VITA_PERF_PASS_TREECORES);
+    for (int32_t i = 0; drawCores && i < visibleChunkCount; i++)
     {
         const VoxelChunkSlot *const chunk = visibleChunks[i];
         if (chunk->treeOpaqueCount == 0u) continue;
@@ -6727,6 +6762,7 @@ static void Pass_Trees(const VoxelFrame *const f)
     glEnable(GL_ALPHA_TEST);
     glAlphaFunc(GL_GREATER, 0.0f);
 
+    const bool drawStrips = !VitaPerf_PassSkipped(VITA_PERF_PASS_TREESTRIPS);
     for (int32_t i = 0; i < visibleChunkCount; i++)
     {
         const VoxelChunkSlot *const chunk = visibleChunks[i];
@@ -6734,7 +6770,7 @@ static void Pass_Trees(const VoxelFrame *const f)
         const uint32_t endVert = useSwayShader ? chunk->treeStaticCount : chunk->treeCount;
         if (useSwayShader && chunk->treeCount > chunk->treeStaticCount)
             hasSway = true;
-        if (endVert <= chunk->treeOpaqueCount) continue;
+        if (!drawStrips || endVert <= chunk->treeOpaqueCount) continue;
 
         glBindBuffer(GL_ARRAY_BUFFER, chunk->vbo);
         glVertexPointer(3, GL_FLOAT, sizeof(VoxelGlVertex), (const void *)offsetof(VoxelGlVertex, x));
@@ -6747,7 +6783,7 @@ static void Pass_Trees(const VoxelFrame *const f)
     }
 
     // 2B: Swaying tall grass, ash grass & flowers only (no static tree crowns in shader)
-    if (useSwayShader && hasSway)
+    if (useSwayShader && hasSway && !VitaPerf_PassSkipped(VITA_PERF_PASS_SWAY))
     {
         if (sAppliedOffsetX != 0.0f || sAppliedOffsetZ != 0.0f)
         {
@@ -6803,6 +6839,8 @@ static void Pass_Trees(const VoxelFrame *const f)
 // alpha testing was left on.
 static bool Pass_Buildings(const VoxelFrame *const f)
 {
+    if (VitaPerf_PassSkipped(VITA_PERF_PASS_BUILDINGS))
+        return false;
     VoxelChunkSlot *const *const visibleChunks = f->visible;
     const int32_t visibleChunkCount = f->visibleCount;
     int32_t activeBuildingPages[32];
@@ -8112,9 +8150,7 @@ static void Pass_Atmosphere2D(const VoxelFrame *const f)
         0.0f, 1.0f
     };
 
-    const int32_t vpW = f->battleHalfRes ? (VitaPlatform_GetRenderWidth() / 2) : VitaPlatform_GetRenderWidth();
-    const int32_t vpH = f->battleHalfRes ? (VitaPlatform_GetRenderHeight() / 2) : VitaPlatform_GetRenderHeight();
-    glViewport(0, 0, vpW, vpH);
+    glViewport(0, 0, f->worldW, f->worldH);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     glOrtho(0.0, 1.0, 1.0, 0.0, -1.0, 1.0);
@@ -8287,22 +8323,200 @@ static void ShaftPasses(const VoxelFrame *const f, ShaftPass out[2])
         out[k].on = out[k].amt > 0.005f;
 }
 
+// The HD-2D composite's parameters for the frame (grade, DoF bands, bloom, battle terms, overlay).
+// Worked out before the post targets are drawn: HIGH's pack pass needs them ahead of the composite.
+typedef struct
+{
+    float shadowTint[3], highTint[3];
+    float uvTop, uvBot, topAlpha, botAlpha;
+    float bloomAmt, gradeAmt, saturation, curveAmt, vignetteAmt;
+    float backBlur, backDim;
+    float overlay[4];
+    float lowHpPulse;
+} PostCompose;
+
+static void PostComposeOf(const VoxelFrame *const f, const bool hd2dHigh, const bool dofEnabled,
+                          const bool haveBloom, PostCompose *const out)
+{
+    // Stronger HD-2D split-tone tints + saturation + S-curve (requested more aggressive grading)
+    static const float kShadowTint[3][3] = {
+        { 0.84f, 0.89f, 1.12f }, // Day (crisp cool indigo shadows)
+        { 0.96f, 0.82f, 1.14f }, // Dusk (deep violet shadows)
+        { 0.50f, 0.58f, 0.96f }, // Night (deep midnight blue shadows)
+    };
+    static const float kHighTint[3][3] = {
+        { 1.03f, 0.99f, 0.88f }, // Day (warm golden highlights)
+        { 1.08f, 0.92f, 0.74f }, // Dusk (sunset amber)
+        { 0.72f, 0.78f, 0.96f }, // Night (darker ambient so lamps & bloom pop)
+    };
+    static const float kLutCurve[3] = { 0.16f, 0.24f, 0.12f };
+
+    // The day/night grade weights of the frame's state (indoors: day).
+    const VitaDayNightState *const dnState = VitaDayNight_State();
+    const float glow  = f->indoor ? 0.0f : dnState->light.glow;
+    const float dusk  = f->indoor ? 0.0f : dnState->dusk;
+    const float night = f->indoor ? 0.0f : dnState->night;
+    const float day   = f->indoor ? 1.0f : dnState->day;
+    const float sum   = 1.0f;
+
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        out->shadowTint[k] = (kShadowTint[0][k] * day + kShadowTint[1][k] * dusk + kShadowTint[2][k] * night) / sum;
+        out->highTint[k]   = (kHighTint[0][k]   * day + kHighTint[1][k]   * dusk + kHighTint[2][k]   * night) / sum;
+    }
+    const float baseCurve = (kLutCurve[0] * day + kLutCurve[1] * dusk + kLutCurve[2] * night) / sum;
+
+    float yTop = f->playerScreenY - (hd2dHigh ? 0.11f : 0.16f);
+    float yBot = f->playerScreenY + (hd2dHigh ? 0.15f : 0.16f);
+    if (yTop < 0.16f) yTop = 0.16f;
+    if (yTop > 0.46f) yTop = 0.46f;
+    if (yBot < 0.58f) yBot = 0.58f;
+    if (yBot > 0.88f) yBot = 0.88f;
+    // In shader vUv.y=1 is top, vUv.y=0 is bottom -> invert screen-down Y
+    out->uvTop = 1.0f - yTop;
+    out->uvBot = 1.0f - yBot;
+    const float indoorScale = f->indoor ? 0.62f : 1.0f;
+    out->topAlpha = dofEnabled ? ((hd2dHigh ? 0.82f : VOXEL_DOF_TOP_ALPHA) * indoorScale) : 0.0f;
+    out->botAlpha = dofEnabled ? ((hd2dHigh ? 0.55f : VOXEL_DOF_BOTTOM_ALPHA) * indoorScale) : 0.0f;
+
+    const bool marked      = f->hd2dMarkedGrade;
+    const float nightBlend = Voxel_ClampF(glow * 4.0f, 0.0f, 1.0f);
+    const float outBloom   = hd2dHigh
+                           ? (0.96f + (1.15f - 0.96f) * nightBlend)
+                           : (0.32f + (0.34f - 0.32f) * nightBlend);
+    out->bloomAmt    = haveBloom ? (f->indoor ? (hd2dHigh ? 0.42f : 0.18f) : outBloom) : 0.0f;
+    out->gradeAmt    = marked ? (hd2dHigh ? 1.00f : 0.85f) : 0.25f;
+    out->saturation  = marked ? (hd2dHigh ? 1.16f : 1.10f) : 1.02f;
+    out->curveAmt    = marked ? (baseCurve * (hd2dHigh ? 1.15f : 0.85f)) : (baseCurve * 0.35f);
+    out->vignetteAmt = marked ? (hd2dHigh ? 0.28f : 0.16f) : 0.08f;
+    out->backBlur    = f->inBattle3D ? 1.0f : 0.0f;
+    out->backDim     = f->inBattle3D ? (hd2dHigh ? 0.45f : 0.35f) : 0.0f;
+
+    // The overlay is the scene's last layer: the composite applies it to the full-res scene.
+    // In a 3D battle the backdrop comes from the blur, which the downsample already covered.
+    AtmosphereOverlay(f, out->overlay);
+    if (f->inBattle3D)
+        out->overlay[3] = 0.0f;
+
+    out->lowHpPulse = 0.0f;
+    const GameFrameBattle *const battle = &GameFrame_Get()->battle;
+    if (f->inBattle3D && battle->maxHp[0] > 0u && battle->hp[0] > 0u)
+    {
+        const float hpRatio = (float)battle->hp[0] / (float)battle->maxHp[0];
+        if (hpRatio < 0.25f)
+            out->lowHpPulse = (0.45f + 0.55f * sinf(f->seconds * 6.5f)) * (1.0f - hpRatio * 4.0f);
+    }
+}
+
+// Into the bound bloom source (its own target, or HIGH's band): the directional sky bloom and the
+// shader light shafts of each pass that is on, additive, before the bloom blur so sky and beams
+// bloom at all hours. src: where each pass's shaft profile is.
+static void DrawSkyBloomAndShafts(const VoxelFrame *const f, const ShaftPass shaftPasses[2], const bool skyOrShafts,
+                                  const float skyBloomScale, const bool shaderShafts, const float shaftsScale,
+                                  const bool hd2dHigh, const float aspect, const VoxelHd2dShaftSource src[2])
+{
+    if (skyOrShafts)
+    {
+        const float glow = Voxel_ClampF(VitaDayNight_State()->light.glow, 0.0f, 1.0f);
+
+        for (int32_t pass = 0; pass < 2; ++pass)
+        {
+            const bool isDay = (pass == 0);
+            const float amt = shaftPasses[pass].amt;
+            if (!shaftPasses[pass].on)
+                continue;
+
+            static const float kShaftDay[3]  = { 1.00f, 0.92f, 0.74f };
+            static const float kShaftGold[3] = { 1.00f, 0.72f, 0.38f };
+            static const float kShaftMoon[3] = { 0.52f, 0.66f, 1.00f };
+            const VitaDayNightPath p = shaftPasses[pass].path;
+            const float goldK = isDay ? Voxel_ClampF(glow * 4.0f, 0.0f, 1.0f) : 0.0f;
+            float col[3];
+            for (int32_t k = 0; k < 3; ++k)
+                col[k] = isDay ? (kShaftDay[k] + (kShaftGold[k] - kShaftDay[k]) * goldK) : kShaftMoon[k];
+
+            if (sWeatherAtlasTex != 0 && skyBloomScale > 0.0f && !VitaPerf_PassSkipped(VITA_PERF_PASS_SKYBLOOM))
+            {
+                static const float qx[6] = {-1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f};
+                static const float qy[6] = {-1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f};
+                const float sx = 0.5f - p.dx * 0.30f;
+                const float sy = 0.94f;
+                const float rx = 0.38f, ry = 0.30f;
+                const float skyStr = amt * (isDay ? 155.0f : 115.0f) * skyBloomScale;
+                for (int32_t k = 0; k < 6; ++k)
+                {
+                    VoxelGlVertex *const v = &sBatchGlVerts[k];
+                    v->x = sx + qx[k] * rx;
+                    v->y = sy + qy[k] * ry;
+                    v->z = 0.0f;
+                    v->u = (qx[k] > 0.0f) ? 0.5f : 0.0f;
+                    v->v = (qy[k] > 0.0f) ? 1.0f : 0.5f;
+                    v->r = (uint8_t)Voxel_ClampF(col[0] * skyStr, 0.0f, 255.0f);
+                    v->g = (uint8_t)Voxel_ClampF(col[1] * skyStr, 0.0f, 255.0f);
+                    v->b = (uint8_t)Voxel_ClampF(col[2] * skyStr, 0.0f, 255.0f);
+                    v->a = 255;
+                }
+                glBindTexture(GL_TEXTURE_2D, sWeatherAtlasTex);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                glEnableClientState(GL_COLOR_ARRAY);
+                glVertexPointer(2, GL_FLOAT, sizeof(VoxelGlVertex), &sBatchGlVerts[0].x);
+                glTexCoordPointer(2, GL_FLOAT, sizeof(VoxelGlVertex), &sBatchGlVerts[0].u);
+                glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(VoxelGlVertex), &sBatchGlVerts[0].r);
+                glDrawArrays(GL_TRIANGLES, 0, 6);
+                glDisableClientState(GL_COLOR_ARRAY);
+            }
+
+            if (shaderShafts)
+            {
+                const float gain = (isDay
+                    ? (amt * (hd2dHigh ? 1.55f : 1.15f))
+                    : (amt * (hd2dHigh ? 0.52f : 0.30f))) * shaftsScale;
+                const float elev = Voxel_ClampF((p.altitude - 0.15f) / 0.75f, 0.0f, 1.0f);
+                const float lenExp = 0.62f + elev * 0.35f;
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE);
+                glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+                glDisableClientState(GL_VERTEX_ARRAY);
+                VoxelHd2dShader_Shafts((uint32_t)pass, p.dx, p.dy, lenExp, &f->shaftClock[pass], aspect,
+                                       col[0] * gain, col[1] * gain, col[2] * gain,
+                                       &src[pass]);
+                glEnableClientState(GL_VERTEX_ARRAY);
+                glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+                sFrameDrawCalls++;
+                sFrameVertCount += 4u;
+            }
+        }
+    }
+}
+
+// The bright pass's threshold and gain for the frame (WORLD BLOOM option, day/night, weather).
+static void BloomBrightOf(const VoxelFrame *const f, const bool hd2dHigh, float *const thresh, float *const gain)
+{
+    const int32_t bloomLevel = VitaExtras_GetFast(FAST_EXTRA_VOXEL_BLOOM);
+    *gain = Voxel_ClampF((float)bloomLevel * 0.1f, 0.0f, 1.0f);
+    const VitaDayNightLight *const bdn = (!f->indoor) ? VitaDayNight_Get() : NULL;
+    const float glow = (bdn != NULL) ? Voxel_ClampF(bdn->glow, 0.0f, 1.0f) : 0.0f;
+    // Balanced daytime threshold (0.63) keeps grass/sand crisp while letting sunlit highlights bloom; dusk/night stay at 0.44.
+    const float dayThresh = hd2dHigh ? 0.63f : 0.67f;
+    const float indoorThresh = 0.84f;
+    const float outThresh = hd2dHigh
+        ? (dayThresh + (0.44f - dayThresh) * glow)
+        : (dayThresh + (0.54f - dayThresh) * glow);
+    *thresh = (f->weather == VOXEL_WEATHER_SAND) ? 0.86f
+            : (f->indoor ? indoorThresh : outThresh);
+}
+
 static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
 {
     const int32_t renderW = f->renderW;
     const int32_t renderH = f->renderH;
-    const int32_t passW = f->battleHalfRes ? (renderW / 2) : renderW;
-    const int32_t passH = f->battleHalfRes ? (renderH / 2) : renderH;
-    const float uMax = (float)passW / (float)VOXEL_DIORAMA_FBO_W;
-    const float vMax = (float)passH / (float)VOXEL_DIORAMA_FBO_H;
+    const float uMax = (float)renderW / (float)VOXEL_DIORAMA_FBO_W;
+    const float vMax = (float)renderH / (float)VOXEL_DIORAMA_TEX_H;
     const int32_t scratchW = renderW / 2;
     const int32_t scratchH = renderH / 2;
     const float uS = (float)scratchW / (float)VOXEL_SCRATCH_FBO_W;
     const float vS = (float)scratchH / (float)VOXEL_SCRATCH_FBO_H;
-    const int32_t blurW = renderW / 4;
-    const int32_t blurH = renderH / 4;
-    const float uBlur = (float)blurW / (float)VOXEL_BLOOM_FBO_W;
-    const float vBlur = (float)blurH / (float)VOXEL_BLOOM_FBO_H;
     const bool hd2dOn = Hd2dPost(f->hd2dPreset);   // the post effects (MED / HIGH)
     const bool hd2dHigh = (f->hd2dPreset == HD2D_PRESET_HIGH);
     const PostRenderTargets *const pt = &sPostTargets[sPostTargetIndex];
@@ -8314,16 +8528,47 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
     // The wider blur (step 2) feeds only the DoF bands and the 3D battle backdrop.
     const bool useBlurFbo = (f->inBattle3D || (dofSetting && (!hd2dOn || hd2dHigh)))
                          && !VitaPerf_PassSkipped(VITA_PERF_PASS_BLUR);
+    // HIGH packs everything of the composite that is not full resolution into the blur target,
+    // after the bloom (VoxelHd2dShader_Pack); that pass replaces the wide blur below.
+    const bool packPath = hd2dHigh && VoxelHd2dShader_PackReady() && pt->blurFbo != 0;
+    const float uBl = (float)(renderW / 4) / (float)VOXEL_BLOOM_FBO_W;
+    const float vBl = (float)(renderH / 4) / (float)VOXEL_BLOOM_FBO_H;
+    const int32_t bloomW = renderW / 4;
+    const int32_t bloomH = renderH / 4;
+    const float aspect = (float)renderW / (float)renderH;
+    static const float quad[8] = { 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+
+    // Sky bloom and shafts: which passes run.
     const float skyBloomScale = Voxel_ClampF((float)VitaExtras_GetFast(FAST_EXTRA_VOXEL_SKY_BLOOM) * 0.2f, 0.0f, 2.0f);
     const float shaftsScale   = Voxel_ClampF((float)VitaExtras_GetFast(FAST_EXTRA_VOXEL_SHAFTS) * 0.2f, 0.0f, 2.0f);
     const bool skyOrShafts = !f->indoor && !f->inBattle3D && !f->underground
                           && (skyBloomScale > 0.0f || shaftsScale > 0.0f);
-    const int32_t bloomLevel = VitaExtras_GetFast(FAST_EXTRA_VOXEL_BLOOM);
-    const float brightGain = Voxel_ClampF((float)bloomLevel * 0.1f, 0.0f, 1.0f);
+    const bool shaderShafts = skyOrShafts && hd2dOn && shaftsScale > 0.0f && VoxelHd2dShader_ShaftsReady()
+                           && !VitaPerf_PassSkipped(VITA_PERF_PASS_SHAFTS);
+    ShaftPass shaftPasses[2];
+    ShaftPasses(f, shaftPasses);
+    float brightThresh, brightGain;
+    BloomBrightOf(f, hd2dHigh, &brightThresh, &brightGain);
     const bool bloomNeeded = (brightGain > 0.0f) || skyOrShafts;
     const bool bloomReady = hd2dOn && bloomNeeded && (pt->bloomFboA != 0 && pt->bloomFboB != 0)
                          && !VitaPerf_PassSkipped(VITA_PERF_PASS_BLOOM);
-    static const float quad[8] = { 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f };
+
+    // HIGH with the RGBA8 scene: the shaft profiles go in the scene target's band and the bloom
+    // source in the band of bandTex, inside scenes that run anyway (5 render targets a frame
+    // instead of 7-8). The bloom blur must run: it is what reads the band.
+    const bool bandPath = packPath && bloomReady && pt->bandFbo != 0 && VoxelHd2dShader_BandReady()
+                       && pt->dioramaActiveTex == pt->dioramaColorTex
+                       && !VitaPerf_PassSkipped(VITA_PERF_PASS_KAWASE);
+    // A 3D battle in HIGH drew its stage at half size in the scene target (Frame_BeginPasses): it
+    // is the blur's source as it is, there is no downsample.
+    const bool battleHalf = f->battleHalf && packPath;
+    const float uHalf = (float)f->worldW / (float)VOXEL_DIORAMA_FBO_W;
+    const float vHalf = (float)f->worldH / (float)VOXEL_DIORAMA_TEX_H;
+    const GLuint downFbo = bandPath ? pt->bandFbo : pt->scratchFbo;
+    const GLuint downTex = bandPath ? pt->bandTex : pt->scratchColorTex;
+    const float vDown = bandPath ? (float)scratchH / (float)VOXEL_BAND_TEX_H : vS;
+    const float downTexelY = 1.0f / (float)(bandPath ? VOXEL_BAND_TEX_H : VOXEL_SCRATCH_FBO_H);
+    VoxelHd2dShaftSource shaftSrc[2] = { { 0, 1.0f, 0.5f }, { 0, 1.0f, 0.5f } };
 
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -8340,25 +8585,77 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 
+    // 0. HIGH: the shaft profiles as rows of the band above the world, while the scene target is
+    // still bound.
+    if (bandPath && shaderShafts)
+    {
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        for (int32_t pass = 0; pass < 2; ++pass)
+        {
+            if (!shaftPasses[pass].on)
+                continue;
+            VoxelHd2dShader_ShaftLutBand((uint32_t)pass, shaftPasses[pass].path.dx, shaftPasses[pass].path.dy,
+                                         &f->shaftClock[pass], aspect, 2.0f, pt->dioramaActiveTex,
+                                         VOXEL_DIORAMA_FBO_W, VOXEL_DIORAMA_TEX_H, VOXEL_SHAFT_BAND_Y,
+                                         &shaftSrc[pass]);
+            sFrameDrawCalls++;
+            sFrameVertCount += 4u;
+        }
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    }
+
     VitaPerf_SubBegin(VITA_PERF_T_POST_DOF);
     // 1. Downsample: 2x2 box filter in HD-2D to eliminate roof/wall horizontal stripe aliasing.
     // At half size each pixel's centre falls on the shared corner of its 2x2 block, so one
     // bilinear tap is that block's average: the filter is switched to linear for this draw only
     // (the composite reads the scene texture unfiltered).
-    glBindFramebuffer(GL_FRAMEBUFFER, pt->scratchFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, downFbo);
     VitaPerf_GpuScene(VITA_PERF_GPU_DOWN);
     glViewport(0, 0, scratchW, scratchH);
     glBindTexture(GL_TEXTURE_2D, pt->dioramaActiveTex);
     if (hd2dOn && VoxelHd2dShader_Ready())
     {
-        const GLenum downFilter = f->battleHalfRes ? GL_NEAREST : GL_LINEAR;
         glDisableClientState(GL_TEXTURE_COORD_ARRAY);
         glDisableClientState(GL_VERTEX_ARRAY);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, downFilter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, downFilter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         float overlay[4];
         AtmosphereOverlay(f, overlay);
-        VoxelHd2dShader_Downsample(pt->dioramaActiveTex, uMax, vMax, overlay);
+        if (!battleHalf)
+            VoxelHd2dShader_Downsample(pt->dioramaActiveTex, uMax, vMax, overlay);
+        if (bandPath && !battleHalf)
+        {
+            // The downsample's top row again in the gap: the same tap at the same v.
+            glViewport(0, scratchH, scratchW, VOXEL_BAND_GAP);
+            VoxelHd2dShader_DownsampleRow(pt->dioramaActiveTex, uMax,
+                                          vMax * ((float)scratchH - 0.5f) / (float)scratchH, overlay);
+            sFrameDrawCalls++;
+            sFrameVertCount += 4u;
+        }
+        if (bandPath)
+        {
+            // The bloom source in the band, from the scene still filtered: the bright pass, then
+            // the sky bloom and the shafts (their profiles are in the scene's band).
+            sFrameDrawCalls++;
+            sFrameVertCount += 4u;
+            glViewport(0, VOXEL_BLOOM_BAND_Y, bloomW, bloomH);
+            // From the half-size battle stage the taps sit half a texel around each pixel: the
+            // texels themselves, the 2x2 box one tap of the downsample gave.
+            const float tapStep = battleHalf ? 0.5f : 1.0f;
+            VoxelHd2dShader_BrightPassBox4(pt->dioramaActiveTex, battleHalf ? uHalf : uMax, battleHalf ? vHalf : vMax,
+                                           tapStep / (float)VOXEL_DIORAMA_FBO_W, tapStep / (float)VOXEL_DIORAMA_TEX_H,
+                                           overlay, brightThresh, brightGain);
+            glEnableClientState(GL_VERTEX_ARRAY);
+            glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+            DrawSkyBloomAndShafts(f, shaftPasses, skyOrShafts, skyBloomScale, shaderShafts, shaftsScale,
+                                  hd2dHigh, aspect, shaftSrc);
+            glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            glDisable(GL_BLEND);
+            glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+            glDisableClientState(GL_VERTEX_ARRAY);
+        }
         glBindTexture(GL_TEXTURE_2D, pt->dioramaActiveTex);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -8381,13 +8678,37 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    // 2. Wider blur -> pt->blurTex (240x136, F6): only for the DoF bands (not in HD-2D LOW) and the 3D battle backdrop.
-    if (useBlurFbo)
+    // 1.5 HIGH: the 8-tap bloom blur from the band into bloomFboB.
+    GLuint activeBloomTex = 0;
+    if (bandPath)
     {
-        const float blurStep = hd2dHigh ? 1.25f : 1.0f;
+        VitaPerf_SubBegin(VITA_PERF_T_POST_BLOOM);
+        glDisable(GL_BLEND);
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        glBindFramebuffer(GL_FRAMEBUFFER, pt->bloomFboB);
+        VitaPerf_GpuScene(VITA_PERF_GPU_KAWASE);
+        glViewport(0, 0, bloomW, bloomH);
+        if (VoxelHd2dShader_Kawase8Band(pt->bandTex, 0.0f, (float)VOXEL_BLOOM_BAND_Y / (float)VOXEL_BAND_TEX_H,
+                                        (float)bloomW / (float)VOXEL_SCRATCH_FBO_W, (float)bloomH / (float)VOXEL_BAND_TEX_H,
+                                        1.0f / (float)VOXEL_SCRATCH_FBO_W, 1.0f / (float)VOXEL_BAND_TEX_H))
+        {
+            activeBloomTex = pt->bloomTexB;
+            sFrameDrawCalls++;
+            sFrameVertCount += 4u;
+        }
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        VitaPerf_SubEnd(VITA_PERF_T_POST_BLOOM);
+    }
+
+    // 2. Wider blur -> pt->blurTex (480x272): only for the DoF bands (not in HD-2D LOW) and the 3D battle backdrop.
+    if (useBlurFbo && !packPath)
+    {
+        const float blurStep = hd2dHigh ? 1.55f : 1.0f;
         glBindFramebuffer(GL_FRAMEBUFFER, pt->blurFbo);
         VitaPerf_GpuScene(VITA_PERF_GPU_BLUR);
-        glViewport(0, 0, blurW, blurH);
+        glViewport(0, 0, scratchW, scratchH);
         if (VoxelHd2dShader_Ready())
         {
             glDisable(GL_BLEND);
@@ -8408,21 +8729,15 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
     }
     VitaPerf_SubEnd(VITA_PERF_T_POST_DOF);
 
-    // 2.5 Quarter-res HD-2D Bloom (240x136)
-    GLuint activeBloomTex = 0;
-    if (bloomReady)
+    // 2.5 Quarter-res HD-2D Bloom (240x136), in targets of its own (MED, or HIGH without the band)
+    if (bloomReady && !bandPath)
     {
         VitaPerf_SubBegin(VITA_PERF_T_POST_BLOOM);
-        const int32_t bloomW = renderW / 4;
-        const int32_t bloomH = renderH / 4;
         const float uB = (float)bloomW / (float)VOXEL_BLOOM_FBO_W;
         const float vB = (float)bloomH / (float)VOXEL_BLOOM_FBO_H;
-        const float aspect = (float)renderW / (float)renderH;
 
-        const bool shaderShafts = skyOrShafts && hd2dOn && shaftsScale > 0.0f && VoxelHd2dShader_ShaftsReady()
-                               && !VitaPerf_PassSkipped(VITA_PERF_PASS_SHAFTS);
-        ShaftPass shaftPasses[2];
-        ShaftPasses(f, shaftPasses);
+        // The shafts' beam profiles are evaluated first, in their own small targets, because the
+        // bloom scene below reads them.
         if (shaderShafts)
         {
             glDisableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -8435,6 +8750,7 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
                 VitaPerf_GpuScene(VITA_PERF_GPU_BLOOM);
                 VoxelHd2dShader_ShaftLut((uint32_t)pass, shaftPasses[pass].path.dx, shaftPasses[pass].path.dy,
                                          &f->shaftClock[pass], aspect, hd2dHigh ? 2.0f : 1.0f);
+                VoxelHd2dShader_ShaftSourceOwn((uint32_t)pass, &shaftSrc[pass]);
                 sFrameDrawCalls++;
                 sFrameVertCount += 4u;
             }
@@ -8460,19 +8776,9 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
         }
         else if (VoxelHd2dShader_Ready())
         {
-            const VitaDayNightLight *const bdn = (!f->indoor) ? VitaDayNight_Get() : NULL;
-            const float glow = (bdn != NULL) ? Voxel_ClampF(bdn->glow, 0.0f, 1.0f) : 0.0f;
-            // Balanced daytime threshold (0.63) keeps grass/sand crisp while letting sunlit highlights bloom; dusk/night stay at 0.44.
-            const float dayThresh = hd2dHigh ? 0.63f : 0.67f;
-            const float indoorThresh = 0.84f;
-            const float outThresh = hd2dHigh
-                ? (dayThresh + (0.44f - dayThresh) * glow)
-                : (dayThresh + (0.54f - dayThresh) * glow);
-            const float thresh = (f->weather == VOXEL_WEATHER_SAND) ? 0.86f
-                               : (f->indoor ? indoorThresh : outThresh);
             glDisableClientState(GL_TEXTURE_COORD_ARRAY);
             glDisableClientState(GL_VERTEX_ARRAY);
-            VoxelHd2dShader_BrightPass(pt->scratchColorTex, uS, vS, thresh, brightGain);
+            VoxelHd2dShader_BrightPass(pt->scratchColorTex, uS, vS, brightThresh, brightGain);
             sFrameDrawCalls++;
             sFrameVertCount += 4u;
             glEnableClientState(GL_VERTEX_ARRAY);
@@ -8496,79 +8802,8 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
             glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
         }
 
-        // Directional sky bloom + procedural light shafts added BEFORE 2-pass Kawase blur so sky & beams bloom at all hours
-        if (skyOrShafts)
-        {
-            const float glow = Voxel_ClampF(VitaDayNight_State()->light.glow, 0.0f, 1.0f);
-
-            for (int32_t pass = 0; pass < 2; ++pass)
-            {
-                const bool isDay = (pass == 0);
-                const float amt = shaftPasses[pass].amt;
-                if (!shaftPasses[pass].on)
-                    continue;
-
-                static const float kShaftDay[3]  = { 1.00f, 0.92f, 0.74f };
-                static const float kShaftGold[3] = { 1.00f, 0.72f, 0.38f };
-                static const float kShaftMoon[3] = { 0.52f, 0.66f, 1.00f };
-                const VitaDayNightPath p = shaftPasses[pass].path;
-                const float goldK = isDay ? Voxel_ClampF(glow * 4.0f, 0.0f, 1.0f) : 0.0f;
-                float col[3];
-                for (int32_t k = 0; k < 3; ++k)
-                    col[k] = isDay ? (kShaftDay[k] + (kShaftGold[k] - kShaftDay[k]) * goldK) : kShaftMoon[k];
-
-                if (sWeatherAtlasTex != 0 && skyBloomScale > 0.0f && !VitaPerf_PassSkipped(VITA_PERF_PASS_SKYBLOOM))
-                {
-                    static const float qx[6] = {-1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f};
-                    static const float qy[6] = {-1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f};
-                    const float sx = 0.5f - p.dx * 0.30f;
-                    const float sy = 0.94f;
-                    const float rx = 0.38f, ry = 0.30f;
-                    const float skyStr = amt * (isDay ? 155.0f : 115.0f) * skyBloomScale;
-                    for (int32_t k = 0; k < 6; ++k)
-                    {
-                        VoxelGlVertex *const v = &sBatchGlVerts[k];
-                        v->x = sx + qx[k] * rx;
-                        v->y = sy + qy[k] * ry;
-                        v->z = 0.0f;
-                        v->u = (qx[k] > 0.0f) ? 0.5f : 0.0f;
-                        v->v = (qy[k] > 0.0f) ? 1.0f : 0.5f;
-                        v->r = (uint8_t)Voxel_ClampF(col[0] * skyStr, 0.0f, 255.0f);
-                        v->g = (uint8_t)Voxel_ClampF(col[1] * skyStr, 0.0f, 255.0f);
-                        v->b = (uint8_t)Voxel_ClampF(col[2] * skyStr, 0.0f, 255.0f);
-                        v->a = 255;
-                    }
-                    glBindTexture(GL_TEXTURE_2D, sWeatherAtlasTex);
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                    glEnableClientState(GL_COLOR_ARRAY);
-                    glVertexPointer(2, GL_FLOAT, sizeof(VoxelGlVertex), &sBatchGlVerts[0].x);
-                    glTexCoordPointer(2, GL_FLOAT, sizeof(VoxelGlVertex), &sBatchGlVerts[0].u);
-                    glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(VoxelGlVertex), &sBatchGlVerts[0].r);
-                    glDrawArrays(GL_TRIANGLES, 0, 6);
-                    glDisableClientState(GL_COLOR_ARRAY);
-                }
-
-                if (shaderShafts)
-                {
-                    const float gain = (isDay
-                        ? (amt * (hd2dHigh ? 1.55f : 1.15f))
-                        : (amt * (hd2dHigh ? 0.52f : 0.30f))) * shaftsScale;
-                    const float elev = Voxel_ClampF((p.altitude - 0.15f) / 0.75f, 0.0f, 1.0f);
-                    const float lenExp = 0.62f + elev * 0.35f;
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_ONE, GL_ONE);
-                    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-                    glDisableClientState(GL_VERTEX_ARRAY);
-                    VoxelHd2dShader_Shafts((uint32_t)pass, p.dx, p.dy, lenExp, &f->shaftClock[pass], aspect,
-                                           col[0] * gain, col[1] * gain, col[2] * gain);
-                    glEnableClientState(GL_VERTEX_ARRAY);
-                    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-                    sFrameDrawCalls++;
-                    sFrameVertCount += 4u;
-                }
-            }
-        }
+        DrawSkyBloomAndShafts(f, shaftPasses, skyOrShafts, skyBloomScale, shaderShafts, shaftsScale,
+                              hd2dHigh, aspect, shaftSrc);
 
         glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
         glDisable(GL_BLEND);
@@ -8643,6 +8878,69 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
         VitaPerf_SubEnd(VITA_PERF_T_POST_BLOOM);
     }
 
+    const bool shaderComposite = hd2dOn && VoxelHd2dShader_Ready();
+    PostCompose pc;
+    if (shaderComposite)
+        PostComposeOf(f, hd2dHigh, dofEnabled, activeBloomTex != 0, &pc);
+
+    // 2.7 HIGH: the pack pass into the blur target. The 4-tap blur of the downsample, the DoF
+    // weight, the overlay, the bloom and the battle's back blur and dim, folded into what the
+    // full-resolution scene keeps and what is added to it.
+    if (shaderComposite && packPath)
+    {
+        VitaPerf_SubBegin(VITA_PERF_T_POST_DOF);
+        glBindFramebuffer(GL_FRAMEBUFFER, pt->blurFbo);
+        VitaPerf_GpuScene(VITA_PERF_GPU_BLUR);
+        glViewport(0, 0, scratchW, scratchH);
+        glDisable(GL_BLEND);
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        VoxelHd2dPack pk;
+        pk.srcTex = battleHalf ? pt->dioramaActiveTex : downTex;
+        pk.srcU = battleHalf ? uHalf : uS;
+        pk.srcV = battleHalf ? vHalf : vDown;
+        pk.texelX = 1.55f / (float)(battleHalf ? VOXEL_DIORAMA_FBO_W : VOXEL_SCRATCH_FBO_W);
+        pk.texelY = 1.55f * (battleHalf ? (1.0f / (float)VOXEL_DIORAMA_TEX_H) : downTexelY);
+        pk.bloomTex = (activeBloomTex != 0) ? activeBloomTex : pt->scratchColorTex;
+        pk.bloomU = uBl;
+        pk.bloomV = vBl;
+        pk.bloomAmt = pc.bloomAmt;
+        pk.uvTop = pc.uvTop;
+        pk.uvBot = pc.uvBot;
+        pk.topAlpha = pc.topAlpha;
+        pk.botAlpha = pc.botAlpha;
+        pk.minBlur = pc.backBlur;
+        pk.dim = 1.0f - pc.backDim;
+        memcpy(pk.overlay, pc.overlay, sizeof(pk.overlay));
+        pk.clampSrc = battleHalf;
+        pk.srcTexelX = 1.0f / (float)VOXEL_DIORAMA_FBO_W;
+        pk.srcTexelY = 1.0f / (float)VOXEL_DIORAMA_TEX_H;
+        if (battleHalf)
+        {
+            AtmosphereOverlay(f, pk.srcOverlay);
+            // The stage is read between its texels, as the downsample's own target was.
+            glBindTexture(GL_TEXTURE_2D, pt->dioramaActiveTex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        }
+        else
+        {
+            memset(pk.srcOverlay, 0, sizeof(pk.srcOverlay));
+        }
+        VoxelHd2dShader_Pack(&pk);
+        if (battleHalf)
+        {
+            glBindTexture(GL_TEXTURE_2D, pt->dioramaActiveTex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        sFrameDrawCalls++;
+        sFrameVertCount += 4u;
+        VitaPerf_SubEnd(VITA_PERF_T_POST_DOF);
+    }
+
     VitaPerf_SubBegin(VITA_PERF_T_POST_COMPOSITE);
     // 3. Final composite to targetFbo (0 = screen, sMenuBgFbo = menu freeze capture)
     glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
@@ -8654,102 +8952,51 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 
-    const float uBlurActive = useBlurFbo ? uBlur : uS;
-    const float vBlurActive = useBlurFbo ? vBlur : vS;
-    if (hd2dOn && VoxelHd2dShader_Ready())
+    if (shaderComposite)
     {
-        // Stronger HD-2D split-tone tints + saturation + S-curve (requested more aggressive grading)
-        static const float kShadowTint[3][3] = {
-            { 0.84f, 0.89f, 1.12f }, // Day (crisp cool indigo shadows)
-            { 0.96f, 0.82f, 1.14f }, // Dusk (deep violet shadows)
-            { 0.50f, 0.58f, 0.96f }, // Night (deep midnight blue shadows)
-        };
-        static const float kHighTint[3][3] = {
-            { 1.03f, 0.99f, 0.88f }, // Day (warm golden highlights)
-            { 1.08f, 0.92f, 0.74f }, // Dusk (sunset amber)
-            { 0.72f, 0.78f, 0.96f }, // Night (darker ambient so lamps & bloom pop)
-        };
-        static const float kLutCurve[3] = { 0.16f, 0.24f, 0.12f };
-
-        // The day/night grade weights of the frame's state (indoors: day).
-        const VitaDayNightState *const dnState = VitaDayNight_State();
-        const float glow  = f->indoor ? 0.0f : dnState->light.glow;
-        const float dusk  = f->indoor ? 0.0f : dnState->dusk;
-        const float night = f->indoor ? 0.0f : dnState->night;
-        const float day   = f->indoor ? 1.0f : dnState->day;
-        const float sum   = 1.0f;
-
-        float shadowTint[3], highTint[3];
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            shadowTint[k] = (kShadowTint[0][k] * day + kShadowTint[1][k] * dusk + kShadowTint[2][k] * night) / sum;
-            highTint[k]   = (kHighTint[0][k]   * day + kHighTint[1][k]   * dusk + kHighTint[2][k]   * night) / sum;
-        }
-        const float baseCurve = (kLutCurve[0] * day + kLutCurve[1] * dusk + kLutCurve[2] * night) / sum;
-
-        float yTop = f->playerScreenY - (hd2dHigh ? 0.11f : 0.16f);
-        float yBot = f->playerScreenY + (hd2dHigh ? 0.15f : 0.16f);
-        if (yTop < 0.16f) yTop = 0.16f;
-        if (yTop > 0.46f) yTop = 0.46f;
-        if (yBot < 0.58f) yBot = 0.58f;
-        if (yBot > 0.88f) yBot = 0.88f;
-        // In shader vUv.y=1 is top, vUv.y=0 is bottom -> invert screen-down Y
-        const float uvTop = 1.0f - yTop;
-        const float uvBot = 1.0f - yBot;
-        const float indoorScale = f->indoor ? 0.62f : 1.0f;
-        const float topAlpha = dofEnabled ? ((hd2dHigh ? 0.82f : VOXEL_DOF_TOP_ALPHA) * indoorScale) : 0.0f;
-        const float botAlpha = dofEnabled ? ((hd2dHigh ? 0.55f : VOXEL_DOF_BOTTOM_ALPHA) * indoorScale) : 0.0f;
-
-        const bool marked       = f->hd2dMarkedGrade;
-        const float nightBlend  = Voxel_ClampF(glow * 4.0f, 0.0f, 1.0f);
-        const float outBloom    = hd2dHigh
-                                ? (0.96f + (1.15f - 0.96f) * nightBlend)
-                                : (0.32f + (0.34f - 0.32f) * nightBlend);
-        const float bloomAmt    = (activeBloomTex != 0)
-                                ? (f->indoor ? (hd2dHigh ? 0.42f : 0.18f) : outBloom)
-                                : 0.0f;
-        const float gradeAmt    = marked ? (hd2dHigh ? 1.00f : 0.85f) : 0.25f;
-        const float saturation  = marked ? (hd2dHigh ? 1.16f : 1.10f) : 1.02f;
-        const float curveAmt    = marked ? (baseCurve * (hd2dHigh ? 1.15f : 0.85f)) : (baseCurve * 0.35f);
-        const float vignetteAmt = marked ? (hd2dHigh ? 0.28f : 0.16f) : 0.08f;
-        const float backBlur    = f->inBattle3D ? 1.0f : 0.0f;
-        const float backDim     = f->inBattle3D ? (hd2dHigh ? 0.45f : 0.35f) : 0.0f;
-
-        const float uB = (float)(renderW / 4) / (float)VOXEL_BLOOM_FBO_W;
-        const float vB = (float)(renderH / 4) / (float)VOXEL_BLOOM_FBO_H;
-        const GLuint sceneOrBattleTex = f->inBattle3D ? (useBlurFbo ? pt->blurTex : pt->scratchColorTex) : pt->dioramaActiveTex;
-        const float uMain = f->inBattle3D ? uBlurActive : uMax;
-        const float vMain = f->inBattle3D ? vBlurActive : vMax;
-
         glDisableClientState(GL_TEXTURE_COORD_ARRAY);
         glDisableClientState(GL_VERTEX_ARRAY);
         glDisable(GL_BLEND);
 
-        // The overlay is the scene's last layer: the composite applies it to the full-res scene.
-        // In a 3D battle the backdrop comes from the blur, which the downsample already covered.
-        float compOverlay[4];
-        AtmosphereOverlay(f, compOverlay);
-        if (f->inBattle3D)
-            compOverlay[3] = 0.0f;
-
-        float lowHpPulse = 0.0f;
-        const GameFrameBattle *const battle = &GameFrame_Get()->battle;
-        if (f->inBattle3D && battle->maxHp[0] > 0u && battle->hp[0] > 0u)
+        if (packPath)
         {
-            const float hpRatio = (float)battle->hp[0] / (float)battle->maxHp[0];
-            if (hpRatio < 0.25f)
-                lowHpPulse = (0.45f + 0.55f * sinf(f->seconds * 6.5f)) * (1.0f - hpRatio * 4.0f);
+            VoxelHd2dGrade grade;
+            grade.gradeAmt = pc.gradeAmt;
+            grade.saturation = pc.saturation;
+            grade.curveAmt = pc.curveAmt;
+            grade.vignetteAmt = pc.vignetteAmt;
+            memcpy(grade.shadowTint, pc.shadowTint, sizeof(grade.shadowTint));
+            memcpy(grade.highTint, pc.highTint, sizeof(grade.highTint));
+            if (f->inBattle3D)
+            {
+                VoxelHd2dShader_CompositePackedBattle(pt->blurTex, uS, vS, &grade, pc.lowHpPulse);
+            }
+            else
+            {
+                // The measuring build's composite ladder (bench masks): the reads without the
+                // grade, then a single read of the scene.
+                const VoxelHd2dCompVariant variant = VitaPerf_PassSkipped(VITA_PERF_PASS_COMPREADS)
+                    ? VOXEL_HD2D_COMP_COPY
+                    : (VitaPerf_PassSkipped(VITA_PERF_PASS_COMPGRADE) ? VOXEL_HD2D_COMP_READS : VOXEL_HD2D_COMP_FULL);
+                VoxelHd2dShader_CompositePacked(pt->dioramaActiveTex, uMax, vMax, pt->blurTex, uS, vS,
+                                                &grade, variant);
+            }
         }
-
-        VoxelHd2dShader_Composite(sceneOrBattleTex,
-                                  useBlurFbo ? pt->blurTex : pt->scratchColorTex,
-                                  (activeBloomTex != 0) ? activeBloomTex : pt->scratchColorTex,
-                                  uMain, vMain, uBlurActive, vBlurActive, uB, vB,
-                                  uvTop, uvBot, topAlpha, botAlpha,
-                                  bloomAmt, gradeAmt, curveAmt, vignetteAmt,
-                                  saturation, backBlur, backDim,
-                                  0.0f, 0.0f, lowHpPulse,
-                                  shadowTint, highTint, compOverlay);
+        else
+        {
+            const GLuint sceneOrBattleTex = f->inBattle3D ? (useBlurFbo ? pt->blurTex : pt->scratchColorTex) : pt->dioramaActiveTex;
+            const float uMain = f->inBattle3D ? uS : uMax;
+            const float vMain = f->inBattle3D ? vS : vMax;
+            VoxelHd2dShader_Composite(sceneOrBattleTex,
+                                      useBlurFbo ? pt->blurTex : pt->scratchColorTex,
+                                      (activeBloomTex != 0) ? activeBloomTex : pt->scratchColorTex,
+                                      uMain, vMain, uS, vS, uBl, vBl,
+                                      pc.uvTop, pc.uvBot, pc.topAlpha, pc.botAlpha,
+                                      pc.bloomAmt, pc.gradeAmt, pc.curveAmt, pc.vignetteAmt,
+                                      pc.saturation, pc.backBlur, pc.backDim,
+                                      0.0f, 0.0f, pc.lowHpPulse,
+                                      pc.shadowTint, pc.highTint, pc.overlay);
+        }
 
         sFrameDrawCalls++;
         sFrameVertCount += 4u;
@@ -8762,7 +9009,7 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
         // F5: Blurred & dark split-toned 3D battle stage (Octopath / Triangle Strategy framing)
         glBindTexture(GL_TEXTURE_2D, useBlurFbo ? pt->blurTex : pt->scratchColorTex);
         glColor4f(0.58f, 0.62f, 0.74f, 1.0f);
-        const float uvs[8] = { 0.0f, vBlurActive, uBlurActive, vBlurActive, uBlurActive, 0.0f, 0.0f, 0.0f };
+        const float uvs[8] = { 0.0f, vS, uS, vS, uS, 0.0f, 0.0f, 0.0f };
         glVertexPointer(2, GL_FLOAT, 0, quad);
         glTexCoordPointer(2, GL_FLOAT, 0, uvs);
         glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
@@ -8803,8 +9050,8 @@ static void Pass_DepthOfField(const VoxelFrame *const f, const GLuint targetFbo)
                 DofBand(yTop, 0.0f, uS, vS, topAlpha, 0.0f, 0.55f);
                 DofBand(yBot, 1.0f, uS, vS, botAlpha, 0.0f, 0.55f);
                 glBindTexture(GL_TEXTURE_2D, pt->blurTex);
-                DofBand(yTop, 0.0f, uBlur, vBlur, topAlpha, 0.55f, 1.0f);
-                DofBand(yBot, 1.0f, uBlur, vBlur, botAlpha, 0.55f, 1.0f);
+                DofBand(yTop, 0.0f, uS, vS, topAlpha, 0.55f, 1.0f);
+                DofBand(yBot, 1.0f, uS, vS, botAlpha, 0.55f, 1.0f);
             }
             else
             {
@@ -9557,6 +9804,14 @@ bool VoxelRenderer_RenderFrame(void)
     if (f.drawFade < 0.99f)
     {
         Pass_SetupWorld3D();
+        // Measuring build: the world scene through an 8x8 scissor leaves its vertex and tiling
+        // work without its pixels (the clear before it is not cut).
+        const bool worldPixelsCut = VitaPerf_PassSkipped(VITA_PERF_PASS_WORLDPIXELS);
+        if (worldPixelsCut)
+        {
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(0, 0, 8, 8);
+        }
 
         // Chunk VBOs (passes 1-3) are drawn with their crossing offsets.
         ChunkOffsets_Begin();
@@ -9585,6 +9840,8 @@ bool VoxelRenderer_RenderFrame(void)
         Pass_NightLamps(&f);
         Pass_Atmosphere3D(&f);
         Pass_Atmosphere2D(&f);
+        if (worldPixelsCut)
+            glDisable(GL_SCISSOR_TEST);
         VitaPerf_MarkDraw3DEnd(sFrameDrawCalls, sFrameVertCount);
         VoxelFly_NotifyFrameDrawn(f.fly.warpVersion);
     }

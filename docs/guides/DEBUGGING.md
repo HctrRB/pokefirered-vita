@@ -32,9 +32,12 @@ Verified against: Phase F6 build, `-Probe` build, ELF & `core_boundary` check (2
     `gpu_world_ms`, `gpu_down_ms`, `gpu_blur_ms`, `gpu_bloom_ms`, `gpu_kawase_ms`, `gpu_final_ms`,
     `gpu_total_ms`, and `gxm_scenes`.
   - **Automatic HD-2D benchmark:** Standing still in the 3D field in a probe build automatically
-    cycles through `HIGH`, each `VitaPerfPass` mask disabled one by one, `MED`, `LOW`, and `OFF`,
-    tagging rows in `perf_frames.csv` with `bench_run`, `bench_step`, `hd2d_level`, `probe_mask`,
-    and the Kanto map/weather/daylight/lamps state.
+    opens with an unpaced `HIGH` step (`BENCH_STEP_UNPACED` / `VitaPerf_BenchUnpaced`: no `glFinish`
+    probes, `eglSwapInterval(0)`, measuring the true pipelined GPU `frame_ms`), then cycles through
+    probed `HIGH`, each `VitaPerfPass` mask disabled one by one (including world geometry masks
+    `ground`, `cutouts`, `treecores`, `treestrips`, `sway`, `buildings`, `worldpixels` and composite
+    ladder `compgrade`, `compreads`), `MED`, `LOW`, and `OFF`, tagging rows in `perf_frames.csv`
+    with `bench_run`, `bench_step`, `hd2d_level`, `probe_mask`, and the Kanto map/weather/daylight/lamps state.
 
 ## UI stall log (`ui_stall.log`, Phase F7 target)
 
