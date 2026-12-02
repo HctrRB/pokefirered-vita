@@ -39,6 +39,16 @@ bool16 InitWindows(const struct WindowTemplate *templates)
         gWindows[i].window = sDummyWindowTemplate;
         gWindows[i].tileData = NULL;
     }
+#ifdef PLATFORM_VITA
+    {
+        extern void Menu_ResetYesNoWindowForUi(u8 windowId);
+        extern void DialogBox_SetVisibleForUi(bool8 visible);
+        extern void TextPrinter_ClearAllUiStarts(void);
+        Menu_ResetYesNoWindowForUi(WINDOW_NONE);
+        DialogBox_SetVisibleForUi(FALSE);
+        TextPrinter_ClearAllUiStarts();
+    }
+#endif
 
     for (i = 0, allocatedBaseBlock = 0, bgLayer = templates[i].bg; bgLayer != 0xFF && i < WINDOWS_MAX; ++i, bgLayer = templates[i].bg)
     {
@@ -180,7 +190,9 @@ void RemoveWindow(u8 windowId)
 #ifdef PLATFORM_VITA
     extern void Menu_ResetYesNoWindowForUi(u8 windowId);
     extern void DialogBox_SetVisibleForUi(bool8 visible);
+    extern void TextPrinter_ClearUiStart(u8 windowId);
     Menu_ResetYesNoWindowForUi(windowId);
+    TextPrinter_ClearUiStart(windowId);
     if (windowId == 0)
         DialogBox_SetVisibleForUi(FALSE);
 #endif
@@ -229,6 +241,16 @@ void FreeAllWindowBuffers(void)
             gWindows[i].tileData = NULL;
         }
     }
+#ifdef PLATFORM_VITA
+    {
+        extern void Menu_ResetYesNoWindowForUi(u8 windowId);
+        extern void DialogBox_SetVisibleForUi(bool8 visible);
+        extern void TextPrinter_ClearAllUiStarts(void);
+        Menu_ResetYesNoWindowForUi(WINDOW_NONE);
+        DialogBox_SetVisibleForUi(FALSE);
+        TextPrinter_ClearAllUiStarts();
+    }
+#endif
 }
 
 void CopyWindowToVram(u8 windowId, u8 mode)
@@ -297,6 +319,8 @@ void ClearWindowTilemap(u8 windowId)
     windowLocal = gWindows[windowId];
 #ifdef PLATFORM_VITA
     extern void DialogBox_SetVisibleForUi(bool8 visible);
+    extern void TextPrinter_ClearUiStart(u8 windowId);
+    TextPrinter_ClearUiStart(windowId);
     if (windowId == 0)
         DialogBox_SetVisibleForUi(FALSE);
 #endif

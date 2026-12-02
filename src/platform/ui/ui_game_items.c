@@ -146,7 +146,9 @@ bool UiGame_CanRegister(const uint16_t itemId)
 
 bool UiGame_CanGive(const uint16_t itemId)
 {
-    return IsHoldingItemAllowed(itemId) != FALSE;
+    return IsHoldingItemAllowed(itemId) != FALSE
+        && ItemId_GetImportance(itemId) == 0
+        && ItemId_GetPocket(itemId) != POCKET_KEY_ITEMS;
 }
 
 void UiGame_Toss(const uint16_t itemId, const uint16_t n)
@@ -349,6 +351,9 @@ UiUseResult UiGame_UseFromBag(const uint16_t itemId, char *const msg, const size
 
 static void Consume(const uint16_t item)
 {
+    if (item == ITEM_BLUE_FLUTE || item == ITEM_RED_FLUTE
+        || item == ITEM_YELLOW_FLUTE || item == ITEM_POKE_FLUTE)
+        return;
     if (ItemId_GetPocket(item) == POCKET_TM_CASE)
     {
         const uint16_t move = ItemIdToBattleMoveId(item);
@@ -436,6 +441,12 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
         || (item == ITEM_ENIGMA_BERRY && eff == ITEM_EFFECT_HEAL_PP))
         return UI_ITEM_CHOOSE_MOVE;
 
+    if (item == ITEM_HP_UP && GetMonData(mon, MON_DATA_SPECIES) == SPECIES_SHEDINJA)
+    {
+        snprintf(msg, cap, UI_TR("It won't have any effect."));
+        return UI_ITEM_FAIL;
+    }
+
     Stats(mon, delta->before, &delta->levelBefore);
     if (PokemonUseItemEffects(mon, item, (u8)slot, 0, FALSE))
     {
@@ -446,6 +457,21 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
     ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, mon, item, 0xFFFF);
     CalculateMonStats(mon);
     Stats(mon, delta->after, &delta->levelAfter);
+
+    if (delta->levelAfter > delta->levelBefore)
+    {
+        u16 learned = MonTryLearningNewMove(mon, TRUE);
+        while (learned != 0 && learned != MON_HAS_MAX_MOVES)
+            learned = MonTryLearningNewMove(mon, FALSE);
+        const uint16_t evoTarget = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, 0);
+        if (evoTarget != SPECIES_NONE && (IsNationalPokedexViewEnabled() || evoTarget <= KANTO_DEX_COUNT))
+        {
+            sEvoSlot = (uint8_t)slot;
+            sEvoSpecies = evoTarget;
+            *afterClose = AfterClose_Evolve;
+            return UI_ITEM_CLOSE;
+        }
+    }
 
     bool changed = delta->levelAfter != delta->levelBefore;
     for (int32_t i = 0; i < 6; i++)
@@ -489,7 +515,7 @@ bool UiGame_GiveItem(const int32_t slot, const uint16_t item, uint16_t *const pr
 {
     struct Pokemon *const mon = &gPlayerParty[slot];
     *previous = (uint16_t)GetMonData(mon, MON_DATA_HELD_ITEM);
-    if (!IsHoldingItemAllowed(item) || ItemIsMail(item) || (*previous != ITEM_NONE && ItemIsMail(*previous)))
+    if (!UiGame_CanGive(item) || ItemIsMail(item) || (*previous != ITEM_NONE && ItemIsMail(*previous)))
         return false;
     if (!RemoveBagItem(item, 1))
         return false;

@@ -753,6 +753,9 @@ void Mail_StationeryForUi(uint8_t mailType, const uint32_t **tiles, const uint32
     *tiles = (const uint32_t *)sGfxHeaders[mailType].tiles;
     *tilemap = (const uint32_t *)sGfxHeaders[mailType].map;
     srcPal = (const u16 *)sGfxHeaders[mailType].pal;
+#ifdef PORT_EXTERNAL_ASSETS
+    srcPal = (const u16 *)Port_ResolveAssetPointerSized(srcPal, 16 * sizeof(u16));
+#endif
     for (i = 0; i < 16; i++)
         palette[i] = srcPal[i];
     gender = gSaveBlock2Ptr->playerGender < 2 ? gSaveBlock2Ptr->playerGender : 0;

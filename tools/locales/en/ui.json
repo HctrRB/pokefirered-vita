@@ -1973,11 +1973,11 @@
   "PUT IN": [
    "src/platform/ui/ui_scr_berry.c"
   ],
+  "PWR %s · ACC %s · %s": [
+   "src/platform/ui/ui_scr_party.c"
+  ],
   "PWR %u": [
    "src/platform/ui/ui_battle_hud.c"
-  ],
-  "PWR %u · ACC %u · %s": [
-   "src/platform/ui/ui_scr_party.c"
   ],
   "PWR -": [
    "src/platform/ui/ui_battle_hud.c"

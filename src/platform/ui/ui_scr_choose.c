@@ -90,12 +90,14 @@ static void Resume(void)
 {
     if (sKind == UI_CHOOSE_MULTI_BATTLE)
     {
+        gPaletteFade.bufferTransferDisabled = FALSE;
         if (sMultiExitCb != NULL)
             SetMainCallback2(sMultiExitCb);
         else
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
         return;
     }
+    gPaletteFade.bufferTransferDisabled = FALSE;
     if (gPaletteFade.y != 0 && !gPaletteFade.active)
         BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
     UnlockPlayerFieldControls();

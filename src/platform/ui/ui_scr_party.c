@@ -604,11 +604,14 @@ static bool PartyUpdate(const UiInput *in)
             if (mv.move) n = i + 1;
         }
         const int32_t before = sMoveSel;
-        if (in->repeat & VITA_BTN_UP) sMoveSel = (sMoveSel + n - 1) % n;
-        if (in->repeat & VITA_BTN_DOWN) sMoveSel = (sMoveSel + 1) % n;
-        for (int32_t i = 0; i < n; i++)
-            if (UiHit(in, 360, 74 + i * 52, 572, 52))
-                sMoveSel = i;
+        if (n > 0)
+        {
+            if (in->repeat & VITA_BTN_UP) sMoveSel = (sMoveSel + n - 1) % n;
+            if (in->repeat & VITA_BTN_DOWN) sMoveSel = (sMoveSel + 1) % n;
+            for (int32_t i = 0; i < n; i++)
+                if (UiHit(in, 360, 74 + i * 52, 572, 52))
+                    sMoveSel = i;
+        }
         if (sMoveSel != before) PlaySE(SE_SELECT);
         if ((in->pressed & (VITA_BTN_SQUARE | VITA_BTN_CROSS)) && !UiGame_InBattleMenu())
         {
@@ -1257,7 +1260,10 @@ static void BuildGbaSummary(void)
         if (sel.move)
         {
             static const char *const cats[3] = { UI_N("PHYSICAL"), UI_N("SPECIAL"), UI_N("STATUS") };
-            snprintf(buf, sizeof(buf), UI_TR("PWR %u · ACC %u · %s"), (unsigned)sel.power, (unsigned)sel.accuracy, UiLocale_Lookup(cats[sel.category]));
+            char pwrStr[8], accStr[8];
+            if (sel.power > 1) snprintf(pwrStr, sizeof(pwrStr), "%u", (unsigned)sel.power); else snprintf(pwrStr, sizeof(pwrStr), "-");
+            if (sel.accuracy > 0) snprintf(accStr, sizeof(accStr), "%u", (unsigned)sel.accuracy); else snprintf(accStr, sizeof(accStr), "-");
+            snprintf(buf, sizeof(buf), UI_TR("PWR %s · ACC %s · %s"), pwrStr, accStr, UiLocale_Lookup(cats[sel.category]));
             UiW_GbaSectionStrip(362, 326, 574, 26, UI_GBA_TAG_TEAL, UI_TR("MOVE DATA"), buf);
             UiW_GbaBox(362, 356, 574, 164, 4, UI_RGBA(150, 172, 156, 255), UI_RGBA(244, 245, 236, 255), UI_RGBA(244, 245, 236, 255), UI_GBA_SHAD_LIGHT, 0);
             UiW_GbaTextWrapped(UI_FACE_VT323, 32, 376, 368, 546, 30, sel.desc, UI_RGBA(41, 49, 49, 255), UI_GBA_SHAD_LIGHT, 4);

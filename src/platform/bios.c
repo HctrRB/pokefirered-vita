@@ -179,6 +179,9 @@ void CpuSet(const void *src, void *dst, u32 cnt)
          || Port_LoadAssetPointerToBuffer(src, dst, maxBytes))
             return;
     }
+#ifdef PORT_EXTERNAL_ASSETS
+    source = (const u8 *)Port_ResolveAssetPointer(src);
+#endif
 #endif
 
     // 32-bit ?
@@ -256,6 +259,9 @@ void CpuFastSet(const void *src, void *dst, u32 cnt)
          || Port_LoadAssetPointerToBuffer(src, dst, maxBytes))
             return;
     }
+#ifdef PORT_EXTERNAL_ASSETS
+    source = (const u8 *)Port_ResolveAssetPointer(src);
+#endif
 #endif
 
     // BIOS always transfers 32 bytes at a time
@@ -427,6 +433,11 @@ void LZ77UnCompWram(const void *src, void *dst)
 
 void RLUnCompWram(const void *src, void *dest)
 {
+#ifdef PORT_EXTERNAL_ASSETS
+    src = Port_ResolveAssetPointer(src);
+    if (src == NULL)
+        return;
+#endif
     int remaining = CPUReadMemory(src) >> 8;
     int padding = (4 - remaining) & 0x3;
     int blockHeader;
@@ -471,6 +482,11 @@ void RLUnCompWram(const void *src, void *dest)
 
 void RLUnCompVram(const void *src, void *dest)
 {
+#ifdef PORT_EXTERNAL_ASSETS
+    src = Port_ResolveAssetPointer(src);
+    if (src == NULL)
+        return;
+#endif
     int remaining = CPUReadMemory(src) >> 8;
     int padding = (4 - remaining) & 0x3;
     int blockHeader;

@@ -62,17 +62,10 @@ bool UiGame_PaletteFadeActive(void);
 
 void UiGame_FieldLock(void);
 void UiGame_FieldUnlock(void);
-void UiGame_BeginSceneFadeOut(void);
-void UiGame_CommitSceneSwitch(void (*enterScene)(void));
 bool UiGame_ConsumeSceneReturn(void);
 void UiGame_MarkSceneReturn(void);
 void UiGame_ResetState(void);
 
-void UiGame_EnterPokedexScene(void);
-void UiGame_EnterPartyScene(void);
-void UiGame_EnterBagScene(void);
-void UiGame_EnterTrainerCardScene(void);
-void UiGame_EnterGbaOptionsScene(void);
 void UiGame_TriggerSafariRetire(void);
 bool UiGame_QuickSave(void);
 bool UiGame_Save(void);

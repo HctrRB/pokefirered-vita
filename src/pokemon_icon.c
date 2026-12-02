@@ -1119,7 +1119,13 @@ const u8 *GetMonIconTiles(u16 species, bool32 extra)
 {
     const u8 *iconSprite = gMonIconTable[species];
     if (species == SPECIES_DEOXYS && extra == TRUE)
+    {
+#ifdef PORT_EXTERNAL_ASSETS
+        iconSprite = (const u8 *)Port_ResolveAssetPointer(iconSprite) + 0x400;
+#else
         iconSprite += 0x400;
+#endif
+    }
     return iconSprite;
 }
 

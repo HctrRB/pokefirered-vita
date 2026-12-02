@@ -3423,7 +3423,8 @@ void SummaryScreen_SetMoveSlotForUi(u8 slot)
 
 void SetPokemonSummaryScreenMode(u8 mode)
 {
-    sMonSummaryScreen->mode = mode;
+    if (sMonSummaryScreen != NULL)
+        sMonSummaryScreen->mode = mode;
 }
 
 static bool32 IsMultiBattlePartner(void)

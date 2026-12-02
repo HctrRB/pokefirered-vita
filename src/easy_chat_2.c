@@ -1491,17 +1491,17 @@ void EasyChat_UiFinish(bool8 confirmed, MainCallback callback)
         {
             gSpecialVar_Result = HasECMessageChanged();
             CommitECWords();
+            if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUESTIONNAIRE)
+                CompareQuestionnaireResponseWithPassphrase();
+            if (sEasyChatScreen->type == EASY_CHAT_TYPE_PROFILE)
+            {
+                FlagSet(FLAG_SYS_SET_TRAINER_CARD_PROFILE);
+                CompareProfileResponseWithPassphrase();
+            }
         }
         else
         {
             gSpecialVar_Result = FALSE;
-        }
-        if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUESTIONNAIRE)
-            CompareQuestionnaireResponseWithPassphrase();
-        if (sEasyChatScreen->type == EASY_CHAT_TYPE_PROFILE)
-        {
-            FlagSet(FLAG_SYS_SET_TRAINER_CARD_PROFILE);
-            CompareProfileResponseWithPassphrase();
         }
     }
     DestroyEasyChatSelectionData();

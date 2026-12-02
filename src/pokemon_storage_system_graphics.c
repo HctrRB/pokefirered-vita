@@ -1563,9 +1563,13 @@ bool8 PokeStorage_WallpaperForUi(u8 wallpaperId, const u32 **tiles, const u32 **
         return FALSE;
     if (wallpaperId >= ARRAY_COUNT(sWallpapers))
         wallpaperId = 0;
+    const u16 *srcPal = sWallpapers[wallpaperId].palettes;
+#ifdef PORT_EXTERNAL_ASSETS
+    srcPal = (const u16 *)Port_ResolveAssetPointerSized(srcPal, 32 * sizeof(u16));
+#endif
     *tiles = (const u32 *)sWallpapers[wallpaperId].tiles;
     *tilemap = (const u32 *)sWallpapers[wallpaperId].tileMap;
     for (i = 0; i < 32; i++)
-        pal32[i] = sWallpapers[wallpaperId].palettes[i];
+        pal32[i] = srcPal[i];
     return TRUE;
 }

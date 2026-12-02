@@ -76,6 +76,22 @@ u16 AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 
     return AddTextPrinter(&printerTemplate, speed, callback);
 }
 
+#ifdef PLATFORM_VITA
+void TextPrinter_ClearUiStart(u8 windowId)
+{
+    if (windowId < WINDOWS_MAX)
+        gUiPrinterStart[windowId] = NULL;
+}
+
+void TextPrinter_ClearAllUiStarts(void)
+{
+    u8 i;
+
+    for (i = 0; i < WINDOWS_MAX; i++)
+        gUiPrinterStart[i] = NULL;
+}
+#endif
+
 bool16 AddTextPrinter(struct TextPrinterTemplate *textSubPrinter, u8 speed, void (*callback)(struct TextPrinterTemplate *, u16))
 {
     int i;

@@ -27,6 +27,7 @@
 #include "pokemon.h"
 #include "pokemon_special_anim.h"
 #include "safari_zone.h"
+#include "sound.h"
 #include "sprite.h"
 #include "text.h"
 #include "util.h"
@@ -38,6 +39,7 @@
 #include "constants/moves.h"
 #include "constants/pokemon.h"
 #include "constants/rgb.h"
+#include "constants/songs.h"
 #include "constants/species.h"
 
 extern u8 BattlePlayer_UiState(u8 battler);           // battle_controller_player.c
@@ -119,10 +121,10 @@ void UiBattle_Tick(void)
     }
     sWasInBattle = inBattle;
 
-    // Tutorial demos (Old Man, Pokedude), link battles, and Classic GBA mode preserve the native GBA battle UI.
+    // Tutorial demos (Oak's Lab first battle, Old Man, Pokedude), link battles, and Classic GBA mode preserve the GBA battle UI.
     sActive = Ui_IsEnabled() && inBattle
            && !Ui_IsClassicGba()
-           && !(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_OLD_MAN_TUTORIAL | BATTLE_TYPE_POKEDUDE));
+           && !(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_OLD_MAN_TUTORIAL | BATTLE_TYPE_POKEDUDE | BATTLE_TYPE_FIRST_BATTLE));
     gUiHideBattleHudSprites = sActive ? TRUE : FALSE;
     const uint16_t clear = sActive ? (uint16_t)(DISPCNT_BG0_ON | (gUiLevelUpPage ? DISPCNT_BG1_ON : 0)) : 0U;
     __atomic_store_n(&sDispClear, clear, __ATOMIC_RELAXED);
@@ -635,6 +637,7 @@ static void MovesGba(u8 b, int32_t by, int32_t bh, int st, bool tap, int32_t tx,
     UiW_GbaWin(610, by, 344, bh, UI_GBA_WIN_LAVENDER);
     const int sel = cursor & 3;
     const u16 move = mi->moves[sel] < MOVES_COUNT ? mi->moves[sel] : MOVE_NONE;
+    const int32_t botY = by + bh - 40;
     if (st == ST_TARGET)
     {
         UiW_GbaSectionStrip(622, by + 12, 320, 28, UI_GBA_TAG_SLATE, UI_TR("TARGET"), NULL);
@@ -646,10 +649,22 @@ static void MovesGba(u8 b, int32_t by, int32_t bh, int st, bool tap, int32_t tx,
             UiW_GbaText(UI_FACE_PS2P, 16, 622, by + 98,
                         GetBattlerSide(t) == B_SIDE_PLAYER ? (t == b ? UI_TR("SELF") : UI_TR("ALLY")) : UI_TR("FOE"), UI_RGBA(32, 104, 168, 255), UI_GBA_SHAD_LIGHT);
         }
+        int32_t rx = 942;
+        const int32_t backRight = rx;
+        UiW_GbaHelpBadgeY(&rx, botY + 1, "O", UI_TR("BACK"), true);
+        if (tap && Hit(tx, ty, rx, botY - 2, backRight - rx, 32))
+            UiMirror_Inject(B_BUTTON);
         return;
     }
     if (move == MOVE_NONE)
+    {
+        int32_t rx = 942;
+        const int32_t backRight = rx;
+        UiW_GbaHelpBadgeY(&rx, botY + 1, "O", UI_TR("BACK"), true);
+        if (tap && Hit(tx, ty, rx, botY - 2, backRight - rx, 32))
+            UiMirror_Inject(B_BUTTON);
         return;
+    }
 
     snprintf(buf, sizeof(buf), UI_TR("PP %u / %u"), (unsigned)mi->currentPp[sel], (unsigned)mi->maxPp[sel]);
     UiW_GbaSectionStrip(622, by + 12, 320, 28, UI_GBA_TAG_SLATE, buf, NULL);
@@ -667,10 +682,9 @@ static void MovesGba(u8 b, int32_t by, int32_t bh, int st, bool tap, int32_t tx,
     TacPill(&px, py, buf, false);
     static const char *const kCats[3] = { UI_N("PHYS"), UI_N("SPEC"), UI_N("STAT") };
     TacPill(&px, py, UiLocale_Lookup(kCats[mCat < 3 ? mCat : 2]), false);
-    if (pwr > 0 && IS_BATTLER_OF_TYPE(b, mType))
+    if (pwr > 1 && IS_BATTLER_OF_TYPE(b, mType))
         TacPill(&px, py, UI_TR("1.5x STAB"), true);
 
-    const int32_t botY = by + bh - 40;
     if (st == ST_MOVE && Mega_CanToggle(b))
     {
         const bool megaOn = Mega_IsToggled(b) != 0;
@@ -869,8 +883,10 @@ static void Message(bool tap, int32_t ty)
         end = NULL;
     char lines[2][160];
     UiMirror_VisibleLines(start, end, lines);
+    UiDraw_PushClip(24, BOX_Y + 12, UI_SCREEN_W - 68, UI_SCREEN_H - BOX_Y - 24);
     UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, 28, BOX_Y + 22, lines[0], UI_COL_INK);
     UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, 28, BOX_Y + 72, lines[1], UI_COL_INK);
+    UiDraw_PopClip();
     const bool waiting = tp != NULL && tp->active && tp->state == RENDER_STATE_WAIT;
     if (waiting && ((sFrame / 16) & 1))
         UiDraw_Tri(UI_SCREEN_W - 44, UI_SCREEN_H - 34, UI_SCREEN_W - 28, UI_SCREEN_H - 34, UI_SCREEN_W - 36, UI_SCREEN_H - 24, TH->em);
@@ -958,13 +974,21 @@ bool UiBattle_Draw(void)
     for (int32_t i = 0; i < (dbl ? 2 : 1); i++)
         if (HealthboxVisible(foes[i]))
         {
-            const int32_t fw = TH->gbaFrame ? (dbl ? 290 : 326) : FOE_W;
+            const int32_t fw = TH->gbaFrame ? 316 : FOE_W;
             const int32_t fh = TH->gbaFrame ? 74 : FOE_H;
             Plate(foes[i], 16, 16 + i * 84, false, false, false, st == ST_TARGET && gMultiUsePlayerCursor == foes[i]);
             if (st == ST_TARGET && tap && Hit(tx, ty, 16, 16 + i * 84, fw, fh))
             {
-                if (gMultiUsePlayerCursor == foes[i]) UiMirror_Inject(A_BUTTON);
-                else gMultiUsePlayerCursor = foes[i];
+                if (gMultiUsePlayerCursor == foes[i])
+                    UiMirror_Inject(A_BUTTON);
+                else
+                {
+                    if (gMultiUsePlayerCursor < gBattlersCount)
+                        gSprites[gBattlerSpriteIds[gMultiUsePlayerCursor]].callback = SpriteCB_HideAsMoveTarget;
+                    gMultiUsePlayerCursor = foes[i];
+                    gSprites[gBattlerSpriteIds[foes[i]]].callback = SpriteCB_ShowAsMoveTarget;
+                    PlaySE(SE_SELECT);
+                }
             }
         }
 
@@ -984,8 +1008,23 @@ bool UiBattle_Draw(void)
                       st != ST_NONE && who == mine[i], st == ST_TARGET && gMultiUsePlayerCursor == mine[i]);
                 if (st == ST_TARGET && tap && Hit(tx, ty, mx, my, mw, mh))
                 {
-                    if (gMultiUsePlayerCursor == mine[i]) UiMirror_Inject(A_BUTTON);
-                    else gMultiUsePlayerCursor = mine[i];
+                    const u16 chosenMove = (who < gBattlersCount && gMoveSelectionCursor[who] < MAX_MON_MOVES)
+                                         ? gBattleMons[who].moves[gMoveSelectionCursor[who]] : MOVE_NONE;
+                    const bool selfAllowed = (mine[i] != who)
+                                          || (chosenMove < MOVES_COUNT && (gBattleMoves[chosenMove].target & MOVE_TARGET_USER_OR_SELECTED) != 0);
+                    if (selfAllowed)
+                    {
+                        if (gMultiUsePlayerCursor == mine[i])
+                            UiMirror_Inject(A_BUTTON);
+                        else
+                        {
+                            if (gMultiUsePlayerCursor < gBattlersCount)
+                                gSprites[gBattlerSpriteIds[gMultiUsePlayerCursor]].callback = SpriteCB_HideAsMoveTarget;
+                            gMultiUsePlayerCursor = mine[i];
+                            gSprites[gBattlerSpriteIds[mine[i]]].callback = SpriteCB_ShowAsMoveTarget;
+                            PlaySE(SE_SELECT);
+                        }
+                    }
                 }
             }
     }
@@ -1020,8 +1059,10 @@ bool UiBattle_Draw(void)
                     end = NULL;
                 char lines[2][160];
                 UiMirror_VisibleLines(start, end, lines);
+                UiDraw_PushClip(28, by + 10, UI_SCREEN_W - 76, bh - 20);
                 UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, 34, by + 22, lines[0], UI_RGBA(255, 255, 255, 255));
                 UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, 34, by + 72, lines[1], UI_RGBA(255, 255, 255, 255));
+                UiDraw_PopClip();
                 if (waiting && !gUiBattleYesNo && tap && ty >= BOX_Y)
                     UiMirror_Inject(A_BUTTON);
             }

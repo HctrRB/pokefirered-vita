@@ -27,6 +27,7 @@
 #include "menu_helpers.h"
 #include "money.h"
 #include "move_split.h"
+#include "new_game.h"
 #include "option_menu.h"
 #include "overworld.h"
 #include "palette.h"
@@ -318,7 +319,8 @@ bool UiGame_InOverworld(void)
         return false;
     return (gMain.callback2 == CB2_Overworld || gMain.callback2 == CB2_OverworldBasic)
         && !gMain.inBattle
-        && !QL_IS_PLAYBACK_STATE;
+        && !QL_IS_PLAYBACK_STATE
+        && !HelpSystem_IsActiveForUi();
 }
 
 bool UiGame_InBattle(void)
@@ -345,23 +347,6 @@ void UiGame_FieldUnlock(void)
     UnlockPlayerFieldControls();
 }
 
-void UiGame_BeginSceneFadeOut(void)
-{
-    UiGame_FieldLock();
-    StopPokemonLeagueLightingEffectTask();
-    FadeScreen(FADE_TO_BLACK, 0);
-}
-
-void UiGame_CommitSceneSwitch(void (*enterScene)(void))
-{
-    if (enterScene == NULL)
-        return;
-    PlayRainStoppingSoundEffect();
-    CleanupOverworldWindowsAndTilemaps();
-    sReturningFromScene = true;
-    SetMainCallback2(enterScene);
-}
-
 void UiGame_MarkSceneReturn(void)
 {
     sReturningFromScene = true;
@@ -378,31 +363,6 @@ bool UiGame_ConsumeSceneReturn(void)
 void UiGame_ResetState(void)
 {
     sReturningFromScene = false;
-}
-
-void UiGame_EnterPokedexScene(void)
-{
-    CB2_OpenPokedexFromStartMenu();
-}
-
-void UiGame_EnterPartyScene(void)
-{
-    CB2_PartyMenuFromStartMenu();
-}
-
-void UiGame_EnterBagScene(void)
-{
-    CB2_BagMenuFromStartMenu();
-}
-
-void UiGame_EnterTrainerCardScene(void)
-{
-    ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu);
-}
-
-void UiGame_EnterGbaOptionsScene(void)
-{
-    CB2_OptionsMenuFromStartMenu();
 }
 
 void UiGame_TriggerSafariRetire(void)
@@ -437,7 +397,7 @@ uint8_t UiGame_SaveSlot(void)
 
 bool UiGame_SaveOverwritesOtherGame(void)
 {
-    return UiGame_HasSaveData() && gSaveFileStatus == SAVE_STATUS_EMPTY;
+    return UiGame_HasSaveData() && gDifferentSaveFile != 0;
 }
 
 uint32_t UiGame_Money(void)

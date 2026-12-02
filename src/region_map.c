@@ -4274,8 +4274,9 @@ u16 RegionMap_GetMapSecForUi(u8 region, u8 layer, s16 x, s16 y)
     if (region >= REGIONMAP_COUNT || layer >= LAYER_COUNT || x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT)
         return MAPSEC_NONE;
     sec = GetSelectedMapSection(region, layer, y, x);
-    if ((sec == MAPSEC_NAVEL_ROCK || sec == MAPSEC_BIRTH_ISLAND) && !FlagGet(FLAG_WORLD_MAP_NAVEL_ROCK_EXTERIOR)
-        && !(sec == MAPSEC_BIRTH_ISLAND && FlagGet(FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR)))
+    if (sec == MAPSEC_NAVEL_ROCK && !FlagGet(FLAG_WORLD_MAP_NAVEL_ROCK_EXTERIOR))
+        return MAPSEC_NONE;
+    if (sec == MAPSEC_BIRTH_ISLAND && !FlagGet(FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR))
         return MAPSEC_NONE;
     if (layer == LAYER_DUNGEON && sec == MAPSEC_CERULEAN_CAVE && !FlagGet(FLAG_SYS_CAN_LINK_WITH_RS))
         return MAPSEC_NONE;

@@ -772,6 +772,8 @@ void Port_ListSetCursor(u8 listTaskId, u16 index)
 
     if (index >= list->template.totalItems || index == list->cursorPos + list->itemsAbove)
         return;
+    if ((s32)list->template.items[index].index == LIST_HEADER)
+        return;
     if (index < list->cursorPos)
         list->cursorPos = index;
     else if (index >= list->cursorPos + list->template.maxShowed)

@@ -614,12 +614,16 @@ static int32_t StandingFootPad(const struct ObjectEventGraphicsInfo *info,
 {
     const struct SpriteFrameImage *const frame = &info->images[0];
     const int32_t tilesX = info->width / 8, tilesY = info->height / 8;
+#ifdef PORT_EXTERNAL_ASSETS
+    const u32 size = Port_GetSpriteFrameSize(frame->data, frame->size);
+    const u8 *const tiles = (const u8 *)Port_ResolveSpriteFramePointer(frame->data, size, frame->offset);
+#elif defined(PORT_BRIDGE)
     const u32 size = frame->size;
-#ifdef PORT_BRIDGE
     const u8 *const tiles = (frame->data != NULL && Port_IsLinkedData(frame->data))
                           ? ((const u8 *)frame->data + frame->offset)
                           : (const u8 *)frame->data;
 #else
+    const u32 size = frame->size;
     const u8 *const tiles = (const u8 *)frame->data;
 #endif
 

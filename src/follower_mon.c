@@ -440,6 +440,9 @@ static u32 GenerateFallbackFmn(u16 species, bool8 shiny, u8 **out)
 
     // Palette: normal and shiny
     palSrc = GetValidMonIconPalettePtr(species);
+#ifdef PORT_EXTERNAL_ASSETS
+    palSrc = (const u16 *)Port_ResolveAssetPointerSized(palSrc, 32);
+#endif
     if (palSrc != NULL)
     {
         memcpy(buf + FMN_HEADER, palSrc, 32);      // normal
@@ -448,6 +451,9 @@ static u32 GenerateFallbackFmn(u16 species, bool8 shiny, u8 **out)
 
     // Tile data: 8 frames (alternate frame 0 and frame 1)
     iconSrc = GetMonIconPtr(species, 0, 1);
+#ifdef PORT_EXTERNAL_ASSETS
+    iconSrc = (const u8 *)Port_ResolveAssetPointer(iconSrc);
+#endif
     if (iconSrc != NULL)
     {
         for (i = 0; i < FMN_FRAMES; i++)

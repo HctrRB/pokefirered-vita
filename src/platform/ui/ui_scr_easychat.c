@@ -245,6 +245,8 @@ static void SetAlpha(bool alpha)
     sAlpha = alpha;
     BuildGroups();
     SelectGroup(0);
+    if (sAt == AT_WORDS && sWordCount == 0)
+        sAt = AT_GROUPS;
     PlaySE(SE_SELECT);
 }
 
@@ -500,7 +502,9 @@ static void BuildLists(void)
         const bool on = sAt == AT_WORDS && i == sWordSel;
         UiW_Row(x, y, ww - 4, ROW_H, on, k / WORD_COLS);
         WordText(EasyChat_UiWordAt((u16)i), buf, sizeof(buf));
+        UiDraw_PushClip(x + 20, y, ww - 24, ROW_H);
         UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + 24, y + 2, buf, on ? UI_COL_SELECT_INK : UI_COL_INK);
+        UiDraw_PopClip();
     }
     UiW_ScrollBar(wx + MSG_W - GROUP_W - 12 - 12, sLowY + LIST_TOP, sListRows * ROW_H, sWordFirst / WORD_COLS, sListRows,
                   (sWordCount + WORD_COLS - 1) / WORD_COLS);

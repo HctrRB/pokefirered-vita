@@ -365,8 +365,10 @@ bool UiMirror_Draw(void)
         const bool waiting = (tp0 == NULL || !tp0->active || tp0->state == RENDER_STATE_WAIT)
                           || (!sceneBox && dlgWaiting != FALSE);
         UiW_DialogBox(x, y, w, h);
+        UiDraw_PushClip(x + 24, y + 8, w - 56, h - 16);
         UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, x + 28, y + 12, lines[0], UI_COL_INK);
         UiText_Draw(UI_FACE_VT323, UI_DIALOG_PX, x + 28, y + 58, lines[1], UI_COL_INK);
+        UiDraw_PopClip();
         if (waiting && !yesNo && !choice && !listActive && ((sFrame / 16U) & 1U))
             UiDraw_Tri((float)(x + w - 40), (float)(y + h - 30), (float)(x + w - 24), (float)(y + h - 30),
                        (float)(x + w - 32), (float)(y + h - 20), UI_COL_MONEY);
@@ -405,7 +407,7 @@ bool UiMirror_Draw(void)
 
     if (choice)
     {
-        char opt[40];
+        char opt[64];
         int32_t w = 200;
         for (u8 i = 0; i < mcCount; i++)
         {
@@ -413,17 +415,35 @@ bool UiMirror_Draw(void)
             const int32_t tw = UiText_Width(UI_FACE_VT323, UI_BODY_PX, opt) + 64;
             if (tw > w) w = tw;
         }
-        const int32_t h = 16 + (int32_t)mcCount * 42;
+        if (w > UI_SCREEN_W / 2)
+            w = UI_SCREEN_W / 2;
+        const int32_t rowH = (mcCount > 8) ? 36 : 42;
+        const int32_t h = 16 + (int32_t)mcCount * rowH;
         const int32_t x = UI_SCREEN_W - 48 - w;
-        const int32_t y = UI_SCREEN_H - 24 - 124 - 12 - h;
-        if (tap) TapMenu(tapX, tapY, x, y, w, mcCount, mcCursor);
+        int32_t y = UI_SCREEN_H - 24 - 124 - 12 - h;
+        if (y < 16)
+            y = 16;
+        if (tap && tapX >= x + 8 && tapX < x + w - 8 && tapY >= y + 8 && tapY < y + 8 + (int32_t)mcCount * rowH)
+        {
+            const int32_t i = (tapY - y - 8) / rowH;
+            if (i >= 0 && i < (int32_t)mcCount)
+            {
+                if (i == (int32_t)mcCursor)
+                    UiMirror_Inject(A_BUTTON);
+                else
+                    Port_MenuSetCursor((u8)i);
+            }
+        }
         UiW_DialogBox(x, y, w, h);
         for (u8 i = 0; i < mcCount; i++)
         {
             UiGame_Text(mcLabels[i], opt, sizeof(opt));
-            UiW_Row(x + 8, y + 8 + (int32_t)i * 42, w - 16, 42, mcCursor == i, i);
-            UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + 36, y + 12 + (int32_t)i * 42, opt,
-                        mcCursor == i ? UI_COL_SELECT_INK : UI_COL_INK);
+            const int32_t ry = y + 8 + (int32_t)i * rowH;
+            UiW_Row(x + 8, ry, w - 16, rowH, mcCursor == i, i);
+            UiDraw_PushClip(x + 36, ry, w - 52, rowH);
+            UiText_DrawMid(UI_FACE_VT323, UI_BODY_PX, x + 36, ry, rowH, opt,
+                           mcCursor == i ? UI_COL_SELECT_INK : UI_COL_INK);
+            UiDraw_PopClip();
         }
         drew = true;
     }
@@ -432,9 +452,15 @@ bool UiMirror_Draw(void)
     {
         const int32_t total = (int32_t)listTotal;
         const int32_t shown = (int32_t)(listMaxShowed > 6 ? 6 : listMaxShowed);
-        const int32_t first = (int32_t)listScroll;
-        const int32_t cur = first + (int32_t)listRow;
-        char opt[40];
+        const int32_t cur = (int32_t)listScroll + (int32_t)listRow;
+        int32_t viewFirst = (int32_t)listScroll;
+        if (cur >= viewFirst + shown)
+            viewFirst = cur - shown + 1;
+        if (viewFirst > total - shown)
+            viewFirst = total - shown;
+        if (viewFirst < 0)
+            viewFirst = 0;
+        char opt[64];
         int32_t w = 240;
         for (int32_t i = 0; i < total; i++)
         {
@@ -450,25 +476,26 @@ bool UiMirror_Draw(void)
         if (tap && tapX >= x + 8 && tapX < x + w - 8 && tapY >= y + 8 && tapY < y + 8 + shown * 42)
         {
             const int32_t r = (tapY - y - 8) / 42;
-            if (first + r < total)
+            const int32_t idx = viewFirst + r;
+            if (idx < total && (s32)listItems[idx].index != LIST_HEADER)
             {
-                if (r == (int32_t)listRow)
+                if (idx == cur)
                     UiMirror_Inject(A_BUTTON);
                 else
-                    Port_ListSetCursor(listTaskId, (u16)(first + r));
+                    Port_ListSetCursor(listTaskId, (u16)idx);
             }
         }
         UiW_DialogBox(x, y, w, h);
-        for (int32_t r = 0; r < shown && first + r < total; r++)
+        for (int32_t r = 0; r < shown && viewFirst + r < total; r++)
         {
-            UiGame_Text(listItems[first + r].label, opt, sizeof(opt));
-            const bool on = (first + r == cur);
+            UiGame_Text(listItems[viewFirst + r].label, opt, sizeof(opt));
+            const bool on = (viewFirst + r == cur);
             UiW_Row(x + 8, y + 8 + r * 42, w - 28, 42, on, r);
             UiDraw_PushClip(x + 36, y + 8 + r * 42, w - 64, 42);
             UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + 36, y + 12 + r * 42, opt, on ? UI_COL_SELECT_INK : UI_COL_INK);
             UiDraw_PopClip();
         }
-        UiW_ScrollBar(x + w - 18, y + 8, shown * 42, first, shown, total);
+        UiW_ScrollBar(x + w - 18, y + 8, shown * 42, viewFirst, shown, total);
         drew = true;
     }
 
@@ -491,4 +518,13 @@ bool UiMirror_Draw(void)
 
     __atomic_store_n(&sCovers, drew && !sceneBox, __ATOMIC_RELEASE);
     return drew;
+}
+
+void UiMirror_Reset(void)
+{
+    __atomic_store_n(&sCovers, false, __ATOMIC_RELEASE);
+    sSceneText = false;
+    sHold = 0;
+    sTouchPrev = false;
+    memset(sHeldLines, 0, sizeof(sHeldLines));
 }

@@ -59,7 +59,7 @@ u8 RunHelpSystemCallback(void)
     case 0:
         sInHelpSystem = 0;
 #ifdef PLATFORM_VITA
-        if (Ui_IsOpen() || Ui_ConsumesInput())
+        if (Ui_IsOpen() || Ui_ConsumesInput() || Ui_MirrorCovers())
             return 0;
 #endif
         if (gSaveBlock2Ptr->optionsButtonMode != OPTIONS_BUTTON_MODE_HELP)

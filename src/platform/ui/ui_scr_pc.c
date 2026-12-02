@@ -186,6 +186,12 @@ static void PutDown(void)
         const int32_t n = PartyCount();
         if (sPartyPos < n)
         {
+            if (CountPartyAliveNonEggMonsExcept((u8)sPartyPos) == 0
+                && (GetMonData(&sHeld, MON_DATA_IS_EGG) != 0 || GetMonData(&sHeld, MON_DATA_HP) == 0))
+            {
+                Fail(UI_TR("That's your last POKéMON!"));
+                return;
+            }
             struct Pokemon tmp = gPlayerParty[sPartyPos];
             gPlayerParty[sPartyPos] = sHeld;
             sHeld = tmp;
@@ -492,6 +498,9 @@ static void AfterClose(void)
 
 static void StartBoxNaming(void)
 {
+    extern void PokeStorage_SetNamingReturnModeForUi(u8 mode);
+
+    PokeStorage_SetNamingReturnModeForUi((u8)sMode);
     BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
     CleanupOverworldWindowsAndTilemaps();
     gFieldCallback = PokeStorage_FieldReturnAfterNamingForUi;

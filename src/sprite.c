@@ -309,7 +309,7 @@ static u32 FrameImageSize(const struct SpriteFrameImage *image)
 
 static const void *FrameImageSource(const struct SpriteFrameImage *image, u32 size)
 {
-#ifdef PLATFORM_VITA
+#if defined(PLATFORM_VITA) && !defined(PORT_EXTERNAL_ASSETS)
     // Every INCBIN is linked in on the Vita: a frame of one is its base plus the offset. A
     // buffer in RAM carries no offset, and its offset field may never have been set.
     (void)size;
@@ -1778,6 +1778,9 @@ void LoadSpritePalettes(const struct SpritePalette *palettes)
 
 static void DoLoadSpritePalette(const u16 *src, u16 paletteOffset)
 {
+#ifdef PORT_EXTERNAL_ASSETS
+    src = Port_ResolveAssetPointerSized(src, PLTT_SIZE_4BPP);
+#endif
     LoadPalette(src, paletteOffset + OBJ_PLTT_OFFSET, PLTT_SIZE_4BPP);
 }
 

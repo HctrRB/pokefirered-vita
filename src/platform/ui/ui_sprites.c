@@ -41,6 +41,11 @@ static bool UnpackLz(const u32 *src, void *dst, uint32_t dstCap)
 {
     if (src == NULL || dst == NULL)
         return false;
+#ifdef PORT_EXTERNAL_ASSETS
+    src = Port_ResolveAssetPointer(src);
+    if (src == NULL)
+        return false;
+#endif
     const uint32_t header = src[0];
     if ((header & 0xFFu) != LZ77_MAGIC)
         return false;
@@ -56,6 +61,11 @@ static bool UnpackLzOrRaw(const void *src, void *dst, uint32_t dstCap, uint32_t 
 {
     if (src == NULL || dst == NULL)
         return false;
+#ifdef PORT_EXTERNAL_ASSETS
+    src = Port_ResolveAssetPointer(src);
+    if (src == NULL)
+        return false;
+#endif
     if ((*(const uint8_t *)src) == LZ77_MAGIC)
         return UnpackLz((const u32 *)src, dst, dstCap);
     if (rawFallbackBytes == 0u || rawFallbackBytes > dstCap)
@@ -153,6 +163,12 @@ static bool ComposePicture(uint32_t key, const uint32_t *tilesLz, const uint32_t
     static uint16_t pals[16][16];
     if (banks < 1 || banks > 16 || !UnpackLz(tilesLz, tiles, sizeof(tiles)) || !UnpackLz(mapLz, tmap, sizeof(tmap)))
         return false;
+#ifdef PORT_EXTERNAL_ASSETS
+    tilesLz = Port_ResolveAssetPointer(tilesLz);
+    bgr = Port_ResolveAssetPointer(bgr);
+    if (tilesLz == NULL || bgr == NULL)
+        return false;
+#endif
     for (int32_t p = 0; p < banks; p++)
         for (int32_t i = 0; i < 16; i++)
             pals[p][i] = To5551(bgr[p * 16 + i]);
@@ -260,6 +276,10 @@ static bool Decode(uint32_t key, uint16_t *dst)
             return false;
         const uint8_t *tiles = gMonIconTable[id];
         const uint16_t *pal = GetValidMonIconPalettePtr(id);
+#ifdef PORT_EXTERNAL_ASSETS
+        tiles = Port_ResolveAssetPointer(tiles);
+        pal = Port_ResolveAssetPointer(pal);
+#endif
         if (tiles == NULL || pal == NULL)
             return false;
         Tiles4bpp(dst, 0, 0, tiles, 4, 4, pal);
@@ -311,6 +331,9 @@ static bool Decode(uint32_t key, uint16_t *dst)
         if (id == SPECIES_NONE || id > SPECIES_EGG)
             return false;
         const uint8_t *fp = gMonFootprintTable[id];
+#ifdef PORT_EXTERNAL_ASSETS
+        fp = Port_ResolveAssetPointer(fp);
+#endif
         if (fp == NULL)
             return false;
         for (int32_t t = 0; t < 4; t++)

@@ -431,7 +431,7 @@ bool8 PokeStorage_GetMainMenuForUi(const u8 **outLabels, u8 maxOut, u8 *outCount
     if (taskId == TASK_NONE)
         return FALSE;
     struct Task *task = &gTasks[taskId];
-    if (task->tState < 1 || task->tState > 3) // STATE_FADE_IN / STATE_HANDLE_INPUT / STATE_ERROR_MSG
+    if (task->tState < 1 || task->tState > 2) // STATE_FADE_IN / STATE_HANDLE_INPUT (exclude STATE_ERROR_MSG)
         return FALSE;
     u8 count = OPTIONS_COUNT;
     if (count > maxOut)
@@ -451,18 +451,33 @@ bool8 PokeStorage_GetMainMenuForUi(const u8 **outLabels, u8 maxOut, u8 *outCount
 }
 #endif
 
-static void FieldTask_ReopenUiAfterNaming(void)
-{
 #ifdef PLATFORM_VITA
-    extern void UiCore_ReopenAfterField(void (*prepare)(void));
-    UiCore_ReopenAfterField(NULL);
-#endif
+static u8 sPcNamingReturnMode;
+
+void PokeStorage_SetNamingReturnModeForUi(u8 mode)
+{
+    sPcNamingReturnMode = mode;
 }
+
+static void Task_ReopenPcAfterNamingForUi(u8 taskId)
+{
+    extern bool Ui_OpenPc(uint8_t option);
+
+    if (gPaletteFade.active)
+        return;
+    DestroyTask(taskId);
+    if (!Ui_OpenPc(sPcNamingReturnMode))
+        PokeStorage_ReturnToPcMenuForUi(sPcNamingReturnMode);
+}
+#endif
 
 void PokeStorage_FieldReturnAfterNamingForUi(void)
 {
-    gFieldCallback = FieldTask_ReopenUiAfterNaming;
-    SetMainCallback2(CB2_ReturnToField);
+#ifdef PLATFORM_VITA
+    LockPlayerFieldControls();
+    FadeInFromBlack();
+    CreateTask(Task_ReopenPcAfterNamingForUi, 80);
+#endif
 }
 
 u8 PokeStorage_GetBoxWallpaperForUi(u8 boxId)

@@ -10005,12 +10005,14 @@ static void Cmd_trygivecaughtmonnick(void)
             }
             else
             {
+                HandleBattleWindow(23, 8, 29, 13, WINDOW_CLEAR);
                 gBattleCommunication[MULTIUSE_STATE] = 4;
             }
         }
         else if (JOY_NEW(B_BUTTON))
         {
             PlaySE(SE_SELECT);
+            HandleBattleWindow(23, 8, 29, 13, WINDOW_CLEAR);
             gBattleCommunication[MULTIUSE_STATE] = 4;
         }
         break;

@@ -536,18 +536,26 @@ bool VoxelAtlas_JobStep(VoxelAtlasJob *job, uint32_t metatiles)
         memset(tiles, 0, VOXEL_TILE_SCRATCH);
         if (ts && ts->tiles)
         {
-            if (ts->isCompressed)
+#ifdef PORT_EXTERNAL_ASSETS
+            const void *tilesSrc = Port_ResolveAssetPointer(ts->tiles);
+#else
+            const void *tilesSrc = ts->tiles;
+#endif
+            if (tilesSrc != NULL)
             {
-                LZDecompressWram(ts->tiles, tiles);
+                if (ts->isCompressed)
+                {
+                    LZDecompressWram(tilesSrc, tiles);
+                }
+                else
+                {
+                    const uint32_t copyBytes = (primary ? (uint32_t)NUM_TILES_IN_PRIMARY
+                                                        : (uint32_t)(NUM_TILES_TOTAL - NUM_TILES_IN_PRIMARY)) * 32u;
+                    memcpy(tiles, tilesSrc, copyBytes);
+                }
+                if (primary) job->primaryLoaded = true;
+                else job->secondaryLoaded = true;
             }
-            else
-            {
-                const uint32_t copyBytes = (primary ? (uint32_t)NUM_TILES_IN_PRIMARY
-                                                    : (uint32_t)(NUM_TILES_TOTAL - NUM_TILES_IN_PRIMARY)) * 32u;
-                memcpy(tiles, ts->tiles, copyBytes);
-            }
-            if (primary) job->primaryLoaded = true;
-            else job->secondaryLoaded = true;
         }
         job->phase = primary ? ATLAS_LOAD_SECONDARY : ATLAS_COMPOSE;
         return false;

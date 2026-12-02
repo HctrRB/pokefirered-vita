@@ -613,7 +613,7 @@
   "PROFILE": "PERFIL",
   "PUT IN": "METER",
   "PWR %u": "POT %u",
-  "PWR %u · ACC %u · %s": "POT %u · PREC %u · %s",
+  "PWR %s · ACC %s · %s": "POT %s · PREC %s · %s",
   "PWR -": "POT -",
   "Party": "Equipo",
   "Physical or special by move, as in later games.": "Físico o especial según el movimiento, como en juegos posteriores.",

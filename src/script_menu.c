@@ -35,6 +35,11 @@ static void Task_YesNoMenu_HandleInput(u8 taskId);
 static void Hask_MultichoiceGridMenu_HandleInput(u8 taskId);
 static void CreatePCMenuWindow(void);
 static bool8 PicboxWait(void);
+#ifdef PLATFORM_VITA
+static const u8 *sCustomMcLabels[8];
+static u8 sCustomMcCount;
+#endif
+
 static void DestroyScriptMenuWindow(u8 windowId);
 static u8 CreateWindowFromRect(u8 left, u8 top, u8 width, u8 height);
 
@@ -960,6 +965,9 @@ static void Hask_MultichoiceGridMenu_HandleInput(u8 taskId)
         break;
     }
     DestroyScriptMenuWindow(tWindowId);
+#ifdef PLATFORM_VITA
+    sCustomMcCount = 0;
+#endif
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
@@ -975,6 +983,22 @@ bool8 ScriptMenu_GetMultichoiceForUi(const u8 **outLabels, u8 maxOut, u8 *outCou
     u8 mcId = (u8)tMultichoiceId;
     if (mcId == MULTICHOICE_NONE)
     {
+        if (sCustomMcCount > 0)
+        {
+            u8 count = sCustomMcCount > maxOut ? maxOut : sCustomMcCount;
+            if (outLabels != NULL)
+            {
+                for (u8 i = 0; i < count; i++)
+                    outLabels[i] = sCustomMcLabels[i];
+            }
+            if (outCount != NULL)
+                *outCount = count;
+            if (outCursor != NULL)
+                *outCursor = (u8)Menu_GetCursorPos();
+            if (outIgnoreB != NULL)
+                *outIgnoreB = (bool8)tIgnoreBPress;
+            return TRUE;
+        }
         // CreatePCMenuWindow() uses Task_MultichoiceMenu_HandleInput with MULTICHOICE_NONE.
         const u8 *pcLabels[5];
         u8 count = 0;
@@ -1352,10 +1376,19 @@ void DrawSeagallopDestinationMenu(void)
     SetStdWindowBorderStyle(windowId, FALSE);
     
     // -2 excludes "Other" and "Exit", appended after the loop
+#ifdef PLATFORM_VITA
+    sCustomMcCount = 0;
+#endif
     for (i = 0; i < numItems - 2; i++)
     {
         if (destinationId != gSpecialVar_0x8004)
+        {
             AddTextPrinterParameterized(windowId, FONT_NORMAL, sSeagallopDestStrings[destinationId], cursorWidth, i * 16 + 2, TEXT_SKIP_DRAW, NULL);
+#ifdef PLATFORM_VITA
+            if (sCustomMcCount < ARRAY_COUNT(sCustomMcLabels))
+                sCustomMcLabels[sCustomMcCount++] = sSeagallopDestStrings[destinationId];
+#endif
+        }
         else
             i--;
         destinationId++;
@@ -1365,8 +1398,16 @@ void DrawSeagallopDestinationMenu(void)
             destinationId = SEAGALLOP_VERMILION_CITY;
     }
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_Other, cursorWidth, i * 16 + 2, TEXT_SKIP_DRAW, NULL);
+#ifdef PLATFORM_VITA
+    if (sCustomMcCount < ARRAY_COUNT(sCustomMcLabels))
+        sCustomMcLabels[sCustomMcCount++] = gText_Other;
+#endif
     i++;
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gOtherText_Exit, cursorWidth, i * 16 + 2, TEXT_SKIP_DRAW, NULL);
+#ifdef PLATFORM_VITA
+    if (sCustomMcCount < ARRAY_COUNT(sCustomMcLabels))
+        sCustomMcLabels[sCustomMcCount++] = gOtherText_Exit;
+#endif
     Menu_InitCursor(windowId, FONT_NORMAL, 0, 2, 16, numItems, 0);
     CreateMCMenuInputHandlerTask(FALSE, numItems, windowId, MULTICHOICE_NONE);
     ScheduleBgCopyTilemapToVram(0);

@@ -675,12 +675,13 @@ bool VoxelWorld_IsFlowerCell(int32_t worldX, int32_t worldY)
     if (id >= NUM_METATILES_IN_PRIMARY)
     {
         const struct Tileset *const sec = (const struct Tileset *)inst->secondaryTileset;
-        if (sec == NULL || sec->metatiles == NULL)
+        const u16 *const secMetatiles = Voxel_ResolveMetatiles(sec);
+        if (secMetatiles == NULL)
             return false;
         const uint32_t secIdx = id - NUM_METATILES_IN_PRIMARY;
         if (secIdx >= (NUM_METATILES_TOTAL - NUM_METATILES_IN_PRIMARY))
             return false;
-        const u16 *const smt = sec->metatiles + secIdx * 8u;
+        const u16 *const smt = secMetatiles + secIdx * 8u;
         for (uint32_t t = 0; t < 8u; ++t)
         {
             const uint16_t tile = smt[t] & 0x3FFu;
@@ -691,7 +692,7 @@ bool VoxelWorld_IsFlowerCell(int32_t worldX, int32_t worldY)
     }
     if (__atomic_load_n(&sFlowerState, __ATOMIC_ACQUIRE) != 2)
     {
-        const u16 *mt = gTileset_General.metatiles;
+        const u16 *mt = Voxel_ResolveMetatiles(&gTileset_General);
         if (mt == NULL)
             return false;
         memset(local, 0, sizeof(local));
@@ -1618,7 +1619,11 @@ const u16 *MapGridGetCameraBorderAt(int32_t x, int32_t y, u8 *index)
         int32_t yprime = (y % bh + bh) % bh;
         *index = (u8)(xprime + yprime * bw);
     }
+#ifdef PORT_EXTERNAL_ASSETS
+    return (const u16 *)Port_ResolveAssetPointer(layout->border);
+#else
     return layout->border;
+#endif
 }
 
 u32 GetMapClosedEdges(void)

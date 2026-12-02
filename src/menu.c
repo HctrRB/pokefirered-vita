@@ -906,7 +906,7 @@ bool8 Menu_GetYesNoForUi(u8 *outCursor)
 
 void Menu_ResetYesNoWindowForUi(u8 windowId)
 {
-    if (windowId == sYesNoWindowId)
+    if (windowId == WINDOW_NONE || windowId == sYesNoWindowId)
         sYesNoWindowId = WINDOW_NONE;
 }
 #endif

@@ -464,6 +464,7 @@ static void Close(void)
     __atomic_store_n(&sOpen, false, __ATOMIC_RELAXED);
     sDepth = 0;
     sCloseRequested = false;
+    sAfterClose = NULL;
     if (!sFromScript)
         UiGame_FieldUnlock();
     sFromScript = false;
@@ -477,6 +478,9 @@ static void Close(void)
 
 void Ui_OnReset(void)
 {
+    extern void TextPrinter_ClearAllUiStarts(void);
+    extern void UiMirror_Reset(void);
+
     __atomic_store_n(&sOpen, false, __ATOMIC_RELAXED);
     __atomic_store_n(&sSceneWindow, false, __ATOMIC_RELAXED);
     sDepth = 0;
@@ -489,6 +493,8 @@ void Ui_OnReset(void)
     sSavedDepth = 0;
     sPrevHeld = ~0u;
     (void)Ui_TakeInjectedKeys();
+    TextPrinter_ClearAllUiStarts();
+    UiMirror_Reset();
     UiGame_ViewParty();
     UiGame_BattleMenuEnd();
     UiBattle_Reset();
@@ -529,7 +535,7 @@ void Ui_Tick(void)
 
         if (startNew && CanOpenFromField() && Ui_OwnsFieldStart())
             Open(&gUiHubScreen);
-        else if (menuNew && CanOpenFromField())
+        else if (menuNew && CanOpenFromField() && Ui_OwnsFieldStart())
             Open(&gUiOptionsScreen);
         if (!Ui_IsOpen())
             return;

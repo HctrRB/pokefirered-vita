@@ -55,6 +55,7 @@ static UiList sList[UI_POCKET_COUNT];
 static UiBagRow sRows[MAX_ROWS];
 static int32_t sCount;
 static int32_t sGiveTo = -1;
+static bool sGiveArmed;
 static int32_t sSort;
 static UiMenu sMenu;
 static UiQty sQty;
@@ -69,6 +70,7 @@ static int32_t BagVisRows(void)
 void UiBag_SetGiveTo(const int32_t partySlot)
 {
     sGiveTo = partySlot;
+    sGiveArmed = (partySlot >= 0);
 }
 
 static void Refresh(void)
@@ -182,6 +184,9 @@ static void BuildActs(const uint16_t item)
 
 static void Enter(void)
 {
+    if (!sGiveArmed)
+        sGiveTo = -1;
+    sGiveArmed = false;
     sPocket = UI_POCKET_ITEMS;
     sMenu.open = false;
     sQty.open = false;
