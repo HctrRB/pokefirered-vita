@@ -296,8 +296,12 @@ static void rfu_CB_defaultCallback(u8 reqCommand, u16 reqResult)
 
 u16 rfu_waitREQComplete(void)
 {
+#ifdef PORTABLE
+    return 0;
+#else
     STWI_poll_CommandEnd();
     return gRfuStatic->reqResult;
+#endif
 }
 
 void rfu_REQ_RFUStatus(void)
@@ -330,6 +334,9 @@ u16 rfu_getRFUStatus(u8 *rfuState)
  */
 u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
 {
+#ifdef PORTABLE
+    return 1;
+#else
     const char *s1 = str_checkMbootLL;
     char *s2 = (char *)0x30000F0;
     u16 checksum;
@@ -351,10 +358,14 @@ u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
     CpuCopy16((u16 *)0x3000000, gRfuLinkStatus, sizeof(struct RfuLinkStatus));
     gRfuStatic->flags |= 0x80; // mboot
     return 0;
+#endif
 }
 
 void rfu_REQ_stopMode(void)
 {
+#ifdef PORTABLE
+    return;
+#else
     vu32 *timerReg;
 
     if (REG_IME == 0)
@@ -386,6 +397,7 @@ void rfu_REQ_stopMode(void)
         svc_44();
 #endif
     }
+#endif
 }
 
 static void rfu_CB_stopMode(u8 reqCommand, u16 reqResult)

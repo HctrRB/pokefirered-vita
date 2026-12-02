@@ -18,6 +18,7 @@
 
 #include <SDL2/SDL.h>
 #include <vitaGL.h>
+#include <psp2/io/stat.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 
@@ -81,11 +82,17 @@
 #define FRAME_WAIT_TIMEOUT_MS 50
 #define FAST_FORWARD_SPEED 3.0
 
-/* vitaGL memory: legacy pool, RAM, CDRAM and physically contiguous RAM. */
-#define VGL_POOL_BYTES (8 * 1024 * 1024)
-#define VGL_RAM_BYTES (64 * 1024 * 1024)
-#define VGL_CDRAM_BYTES (88 * 1024 * 1024)
-#define VGL_PHYCONT_BYTES (8 * 1024 * 1024)
+/* vitaGL memory targets and clamping headroom (1 MiB aligned) for resident plugins. */
+#define VITA_BYTES_PER_MB (1024 * 1024)
+#define VGL_POOL_BYTES (8 * VITA_BYTES_PER_MB)
+#define VGL_RAM_BYTES (64 * VITA_BYTES_PER_MB)
+#define VGL_RAM_MIN_BYTES (32 * VITA_BYTES_PER_MB)
+#define VGL_RAM_HEADROOM_BYTES (16 * VITA_BYTES_PER_MB)
+#define VGL_CDRAM_BYTES (88 * VITA_BYTES_PER_MB)
+#define VGL_CDRAM_MIN_BYTES (48 * VITA_BYTES_PER_MB)
+#define VGL_CDRAM_HEADROOM_BYTES (16 * VITA_BYTES_PER_MB)
+#define VGL_PHYCONT_BYTES (8 * VITA_BYTES_PER_MB)
+#define VGL_PHYCONT_HEADROOM_BYTES (4 * VITA_BYTES_PER_MB)
 #define VBLANK_INTR_INDEX 4
 
 /* 3-slot texture ring so glTexSubImage2D never touches a texture active in the 3-deep swapchain. */
@@ -414,8 +421,66 @@ static int32_t GameThread(void *data)
 /* Presentation (Core 0 & Core 2 workers)                                                       */
 /* ------------------------------------------------------------------------------------------ */
 
+static bool FileExistsVita(const char *const path)
+{
+    SceIoStat st;
+    return sceIoGetstat(path, &st) >= 0;
+}
+
+static bool ShaderCompilerPresent(void)
+{
+    return FileExistsVita("ur0:data/libshacccg.suprx")
+        || FileExistsVita("ur0:data/external/libshacccg.suprx")
+        || FileExistsVita("vs0:data/external/libshacccg.suprx");
+}
+
+static int32_t ClampPoolBytes(const int32_t targetBytes, const int32_t freeBytes, const int32_t headroomBytes)
+{
+    const int32_t budgetBytes = (freeBytes > headroomBytes) ? (freeBytes - headroomBytes) : 0;
+    const int32_t clamped = (budgetBytes < targetBytes) ? budgetBytes : targetBytes;
+    return (clamped / VITA_BYTES_PER_MB) * VITA_BYTES_PER_MB;
+}
+
 static bool InitVideo(void)
 {
+    if (!ShaderCompilerPresent())
+    {
+        VITA_LOG("[VIDEO] libshacccg.suprx not found in ur0:/vs0:\n");
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon FireRed Vita",
+                                 "The shader compiler ur0:data/libshacccg.suprx is missing.\n\n"
+                                 "Run ShaRKBR33D once to extract it, then start the game again.", NULL);
+        return false;
+    }
+
+    int32_t ramBytes = VGL_RAM_BYTES;
+    int32_t cdramBytes = VGL_CDRAM_BYTES;
+    int32_t phycontBytes = VGL_PHYCONT_BYTES;
+    {
+        SceKernelFreeMemorySizeInfo mem;
+        memset(&mem, 0, sizeof(mem));
+        mem.size = (int)sizeof(mem);
+        if (sceKernelGetFreeMemorySize(&mem) >= 0 && mem.size_user > 0 && mem.size_cdram > 0)
+        {
+            ramBytes = ClampPoolBytes(VGL_RAM_BYTES, mem.size_user, VGL_RAM_HEADROOM_BYTES);
+            cdramBytes = ClampPoolBytes(VGL_CDRAM_BYTES, mem.size_cdram, VGL_CDRAM_HEADROOM_BYTES);
+            phycontBytes = ClampPoolBytes(VGL_PHYCONT_BYTES, mem.size_phycont, VGL_PHYCONT_HEADROOM_BYTES);
+            if (ramBytes < VGL_RAM_MIN_BYTES || cdramBytes < VGL_CDRAM_MIN_BYTES)
+            {
+                char msg[256];
+                snprintf(msg, sizeof(msg),
+                         "Not enough free graphics memory to start vitaGL.\n\n"
+                         "Free: RAM %d MB, CDRAM %d MB, PHYCONT %d MB.\n"
+                         "Try disabling heavy resident plugins and relaunch.",
+                         mem.size_user / VITA_BYTES_PER_MB,
+                         mem.size_cdram / VITA_BYTES_PER_MB,
+                         mem.size_phycont / VITA_BYTES_PER_MB);
+                VITA_LOG("[VIDEO] %s\n", msg);
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon FireRed Vita", msg, NULL);
+                return false;
+            }
+        }
+    }
+
     vglSetupGarbageCollector(127, SCE_KERNEL_CPU_MASK_USER_2);
     vglSetupRuntimeShaderCompiler(SHARK_OPT_FAST, GL_TRUE, GL_FALSE, GL_TRUE);
     vglUseLowPrecision(GL_TRUE);
@@ -426,16 +491,16 @@ static bool InitVideo(void)
      * In VitaSDK's libvitaGL.a, vglInitWithCustomSizes returns `res_fallback`
      * (GL_FALSE when 960x544 fits sceDisplayGetMaximumFrameBufResolution without
      * clamping, GL_TRUE only when resolution fallback occurred). Verify actual
-     * CDRAM pool initialization via vglMemTotal(VGL_MEM_VRAM) instead.
+     * pool initialization via vglMemTotal(VGL_MEM_VRAM) and VGL_MEM_RAM instead.
      */
-    const GLboolean resFallback = vglInitWithCustomSizes(VGL_POOL_BYTES, SCREEN_W, SCREEN_H, VGL_RAM_BYTES,
-                                                         VGL_CDRAM_BYTES, VGL_PHYCONT_BYTES, 0,
+    const GLboolean resFallback = vglInitWithCustomSizes(VGL_POOL_BYTES, SCREEN_W, SCREEN_H, ramBytes,
+                                                         cdramBytes, phycontBytes, 0,
                                                          SCE_GXM_MULTISAMPLE_NONE);
     (void)resFallback;
     VITA_LOG("[VIDEO] vglInitWithCustomSizes fallback=%d pools KB: vram=%u ram=%u phycont=%u\n", resFallback,
              (unsigned)(vglMemTotal(VGL_MEM_VRAM) / 1024u), (unsigned)(vglMemTotal(VGL_MEM_RAM) / 1024u),
              (unsigned)(vglMemTotal(VGL_MEM_PHYCONT) / 1024u));
-    if (vglMemTotal(VGL_MEM_VRAM) == 0)
+    if (vglMemTotal(VGL_MEM_VRAM) == 0 || vglMemTotal(VGL_MEM_RAM) == 0)
         return false;
 
     glGenTextures(VITA_GAME_TEXTURE_RING, sGameTextureRing);
@@ -723,7 +788,10 @@ static void MainThread_Boot(void)
 #ifdef PORT_EXTERNAL_ASSETS
     if (!VitaData_Init() || !VitaBundles_Init() || !VitaMaps_Init() || !VitaAssets_Init())
     {
-        VITA_LOG("[INIT] External data init failed: %s\n", VitaData_Error());
+        const char *const err = VitaData_Error();
+        const char *const msg = (err != NULL && err[0] != '\0') ? err : "Failed to initialize external assets (fireredvita.pak).";
+        VITA_LOG("[INIT] External data init failed: %s\n", msg);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon FireRed Vita", msg, NULL);
         VitaPlatform_Exit();
     }
 #endif
@@ -773,7 +841,8 @@ static void MainThread_Boot(void)
     Ui_Init();
     VITA_LOG("[INIT] save: %s\n", Port_SaveIsAvailable() ? "available" : "unavailable");
     /* The game's memory at power on, for resets. */
-    VitaReset_TakeBootSnapshot();
+    if (!VitaReset_TakeBootSnapshot())
+        VITA_LOG("[INIT] Warning: boot snapshot allocation failed; soft reset will exit.\n");
 
     if (SDL_CreateThreadWithStackSize(GameThread, "AgbMain", GAME_THREAD_STACK_SIZE, NULL) == NULL)
     {

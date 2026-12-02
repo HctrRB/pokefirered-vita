@@ -105,6 +105,9 @@ COMMON_DATA u16 gSaveFileStatus = 0;
 COMMON_DATA void (*gGameContinueCallback)(void) = NULL;
 COMMON_DATA struct SaveSectorLocation gRamSaveSectorLocations[NUM_SECTORS_PER_SLOT] = {0};
 COMMON_DATA u16 gSaveAttemptStatus = 0;
+#ifdef PLATFORM_VITA
+static bool8 sDiskFlushFailed = FALSE;
+#endif
 
 EWRAM_DATA struct SaveSector gSaveDataBuffer = {0};
 EWRAM_DATA u32 gSaveUnusedVar2 = 0;
@@ -116,8 +119,10 @@ void ClearSaveData(void)
     for (i = 0; i < SECTORS_COUNT; i++)
         EraseFlashSector(i);
 #ifdef PLATFORM_VITA
+    VitaNuzlocke_Reset();
+    VitaNuzlocke_Save();
     if (!Platform_StoreSaveFile())
-        gDamagedSaveSectors = 1;
+        sDiskFlushFailed = TRUE;
 #endif
 }
 
@@ -161,6 +166,7 @@ static u8 WriteSaveSectorOrSlot(u16 sectorId, const struct SaveSectorLocation *l
 
     else  // write all sectors
     {
+        gDamagedSaveSectors = 0;
         gLastKnownGoodSector = gLastWrittenSector; // backup the current written sector before attempting to write.
         gLastSaveCounter = gSaveCounter;
         gLastWrittenSector++;
@@ -718,8 +724,7 @@ u8 HandleSavingData(u8 saveType)
     svc_FinishSave();
 #endif
 #ifdef PLATFORM_VITA
-    if (!gDamagedSaveSectors && !Platform_StoreSaveFile())
-        gDamagedSaveSectors = 1;
+    sDiskFlushFailed = (!gDamagedSaveSectors && !Platform_StoreSaveFile()) ? TRUE : FALSE;
 #endif
     return 0;
 }
@@ -733,7 +738,11 @@ u8 TrySavingData(u8 saveType)
     }
 
     HandleSavingData(saveType);
+#ifdef PLATFORM_VITA
+    if (!gDamagedSaveSectors && !sDiskFlushFailed)
+#else
     if (!gDamagedSaveSectors)
+#endif
     {
         VitaNuzlocke_Save();
         gSaveAttemptStatus = SAVE_STATUS_OK;

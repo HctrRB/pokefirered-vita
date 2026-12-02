@@ -17,15 +17,15 @@ static char *sBootSnapshot;
 static uint32_t DataSize(void) { return (uint32_t)((&__stop_gamedata[-1] + 1) - __start_gamedata); }
 static uint32_t BssSize(void)  { return (uint32_t)((&__stop_gamebss[-1] + 1) - __start_gamebss); }
 
-void VitaReset_TakeBootSnapshot(void)
+bool VitaReset_TakeBootSnapshot(void)
 {
     if (sBootSnapshot == NULL)
         sBootSnapshot = malloc(DataSize() + BssSize());
-    if (sBootSnapshot != NULL)
-    {
-        memcpy(sBootSnapshot, __start_gamedata, DataSize());
-        memcpy(sBootSnapshot + DataSize(), __start_gamebss, BssSize());
-    }
+    if (sBootSnapshot == NULL)
+        return false;
+    memcpy(sBootSnapshot, __start_gamedata, DataSize());
+    memcpy(sBootSnapshot + DataSize(), __start_gamebss, BssSize());
+    return true;
 }
 
 bool VitaReset_RestoreBootSnapshot(void)

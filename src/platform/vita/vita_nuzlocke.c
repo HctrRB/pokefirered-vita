@@ -102,7 +102,6 @@ void VitaNuzlocke_Reset(void)
     memset(&sBlob, 0, sizeof(sBlob));
     sBlob.magic = NUZ_MAGIC;
     sLoaded = true;
-    VitaNuzlocke_Save();
 }
 
 uint8_t VitaNuzlocke_GetBadgesCount(void)

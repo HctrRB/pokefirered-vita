@@ -101,6 +101,17 @@ static bool8 VitaData_Exists(const char *path)
 #define CtrData_Exists VitaData_Exists
 #define CtrData_Prefetch(path) ((void)0)
 
+/* Must sit above #include "malloc.h", which redirects malloc/free to GBA gHeap. */
+static void *FollowerHostAlloc(size_t size)
+{
+    return malloc(size);
+}
+
+static void FollowerHostFree(void *ptr)
+{
+    free(ptr);
+}
+
 #include "event_data.h"
 #include "event_object_lock.h"
 #include "event_object_movement.h"
@@ -401,7 +412,7 @@ static u32 LoadFmn(const char *key, u8 **out)
      || !((w == 32 && h == 32) || (w == 64 && h == 64))
      || size < FMN_HEADER + FMN_PALETTES + FMN_FRAMES * frameBytes)
     {
-        free(file);
+        FollowerHostFree(file);
         return 0;
     }
     *out = file;
@@ -410,7 +421,7 @@ static u32 LoadFmn(const char *key, u8 **out)
 
 static void FreeFile(void)
 {
-    free(sFollower.previous);
+    FollowerHostFree(sFollower.previous);
     sFollower.previous = sFollower.file;
     sFollower.file = NULL;
     sFollower.key[0] = '\0';
@@ -422,7 +433,7 @@ static u32 GenerateFallbackFmn(u16 species, bool8 shiny, u8 **out)
 {
     u32 frameBytes = 32 * 32 / 2; // 512 bytes
     u32 totalSize = FMN_HEADER + FMN_PALETTES + FMN_FRAMES * frameBytes; // 8 + 64 + 4096 = 4168 bytes
-    u8 *buf = malloc(totalSize);
+    u8 *buf = FollowerHostAlloc(totalSize);
     const u16 *palSrc;
     const u8 *iconSrc;
     u32 i;
@@ -612,7 +623,7 @@ u8 FollowerMon_WildSprite(u32 slot, u16 species, u32 personality, bool8 shiny)
 
     if (slot >= WILD_SLOTS)
         return MAX_SPRITES;
-    free(sWild[slot].stale);
+    FollowerHostFree(sWild[slot].stale);
     sWild[slot].stale = NULL;
     MonKey(key, species, personality);
     if (key[0] == '\0')
@@ -625,7 +636,7 @@ u8 FollowerMon_WildSprite(u32 slot, u16 species, u32 personality, bool8 shiny)
         (const u16 *)(file + FMN_HEADER) + (shiny ? 16 : 0), WILD_PAL_TAG + slot});
     if (pal == 0xFF)
     {
-        free(file);
+        FollowerHostFree(file);
         return MAX_SPRITES;
     }
     UpdateSpritePaletteExtWithWeather(pal);
@@ -645,7 +656,7 @@ u8 FollowerMon_WildSprite(u32 slot, u16 species, u32 personality, bool8 shiny)
     if (spriteId >= MAX_SPRITES)
     {
         FreeSpritePaletteByTag(WILD_PAL_TAG + slot);
-        free(file);
+        FollowerHostFree(file);
         return MAX_SPRITES;
     }
     SetSpriteExtPalette(&gSprites[spriteId], pal);
@@ -694,7 +705,7 @@ void FollowerMon_WildFree(u32 slot, struct Sprite *sprite)
     if (sprite != NULL)
         DestroySprite(sprite);
     FreeSpritePaletteByTag(WILD_PAL_TAG + slot);
-    free(sWild[slot].stale);
+    FollowerHostFree(sWild[slot].stale);
     sWild[slot].stale = sWild[slot].file;
     sWild[slot].file = NULL;
 }
@@ -1355,7 +1366,7 @@ static bool8 LoadTexts(void)
     if (sTexts != NULL && (size < 8 + 4 * TEXT_COUNT || memcmp(sTexts, "FMT1", 4) != 0
                            || (sTexts[4] | (sTexts[5] << 8)) != TEXT_COUNT || sTexts[size - 1] != EOS))
     {
-        free(sTexts);
+        FollowerHostFree(sTexts);
         sTexts = NULL;
     }
     sTextsSize = sTexts != NULL ? size : 0;
@@ -1382,20 +1393,20 @@ void FollowerMon_ReleaseAll(void)
 {
     u32 i;
 
-    free(sFollower.file);
-    free(sFollower.previous);
+    FollowerHostFree(sFollower.file);
+    FollowerHostFree(sFollower.previous);
     sFollower.file = sFollower.previous = NULL;
     sFollower.key[0] = '\0';
 
-    free(sTexts);
+    FollowerHostFree(sTexts);
     sTexts = NULL;
     sTextsSize = 0;
     sTextsTried = FALSE;
 
     for (i = 0; i < WILD_SLOTS; i++)
     {
-        free(sWild[i].file);
-        free(sWild[i].stale);
+        FollowerHostFree(sWild[i].file);
+        FollowerHostFree(sWild[i].stale);
         sWild[i].file = sWild[i].stale = NULL;
     }
 }

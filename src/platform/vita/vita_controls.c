@@ -126,11 +126,14 @@ uint8_t VitaControls_GetSaveSlot(void)
 
 void VitaControls_SetSaveSlot(const uint8_t slot)
 {
+    const uint8_t prev = __atomic_load_n(&sSaveSlot, __ATOMIC_RELAXED);
     const uint8_t clean = (slot >= SAVE_SLOT_MIN && slot <= SAVE_SLOT_MAX) ? slot : 1U;
     __atomic_store_n(&sSaveSlot, clean, __ATOMIC_RELAXED);
     RebuildSavePath();
     VitaExtras_Set("save_file", clean);
     VitaNuzlocke_Init();
+    if (clean != prev)
+        VitaPlatform_RequestReset();
 }
 
 const char *VitaControls_GetSavePath(void)

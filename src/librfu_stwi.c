@@ -139,9 +139,13 @@ void STWI_set_Callback_ID(void (*func)(void)) // name in SDK, but is actually se
 
 u16 STWI_poll_CommandEnd(void)
 {
+#ifdef PORTABLE
+    return 0;
+#else
     while (gSTWIStatus->sending == 1)
         ;
     return gSTWIStatus->error;
+#endif
 }
 
 void STWI_send_ResetREQ(void)

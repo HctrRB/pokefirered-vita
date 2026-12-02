@@ -1573,8 +1573,10 @@ static void CB2_PrintErrorMessage(void)
             if (JOY_NEW(A_BUTTON))
             {
                 HelpSystem_Enable();
+#ifndef PORTABLE
                 rfu_REQ_stopMode();
                 rfu_waitREQComplete();
+#endif
                 DoSoftReset();
             }
         }
