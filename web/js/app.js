@@ -147,7 +147,7 @@ function allowedSha1sFromManifest(manifest) {
 function releaseTagUrl(version) {
   if (typeof version === "string") {
     const clean = version.trim();
-    if (/^v?\d+\.\d+[0-9A-Za-z._-]*$/.test(clean)) {
+    if (/^[0-9A-Za-z._-]+$/.test(clean)) {
       return `${GITHUB_RELEASES_BASE}/tag/${encodeURIComponent(clean)}`;
     }
   }
@@ -253,7 +253,7 @@ function updateStagePills(activeStage, doneAll = false) {
 
 async function probeHostedManifest() {
   try {
-    const resp = await fetch(DEFAULT_MANIFEST_URL, { cache: "no-cache" });
+    const resp = await fetch(`${DEFAULT_MANIFEST_URL}?ts=${Date.now()}`, { cache: "no-store" });
     if (!resp.ok) {
       state.payloadReady = false;
       refreshPayloadBar();
@@ -352,14 +352,15 @@ async function fetchPayloadBufferIfNeeded() {
     return state.payloadBuffer.slice(0);
   }
   els.progressLabel.textContent = "Downloading FireRedVita-WebPayload.zip…";
-  const resp = await fetch(DEFAULT_PAYLOAD_URL);
+  const versionTag =
+    (state.manifest && state.manifest.version) || state.releaseVersion || "";
+  const query = versionTag ? `?v=${encodeURIComponent(versionTag)}` : `?ts=${Date.now()}`;
+  const resp = await fetch(`${DEFAULT_PAYLOAD_URL}${query}`, { cache: "no-store" });
   if (!resp.ok) {
     throw new Error(`Could not fetch ${DEFAULT_PAYLOAD_URL} (HTTP ${resp.status}).`);
   }
   const ab = await resp.arrayBuffer();
-  if (!state.manifest) {
-    state.manifest = await readPayloadManifest(ab);
-  }
+  state.manifest = await readPayloadManifest(ab);
   state.payloadBuffer = ab;
   return ab.slice(0);
 }
@@ -375,7 +376,7 @@ function triggerBlobDownload(blobUrl, filename) {
 
 function getWorker() {
   if (!state.worker) {
-    state.worker = new Worker("js/builder-worker.js");
+    state.worker = new Worker("js/builder-worker.js?v=20261202");
   }
   return state.worker;
 }

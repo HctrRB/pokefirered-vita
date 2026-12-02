@@ -88,9 +88,12 @@ The static site in `web/` runs completely client-side with zero backend:
 
 ## 4. GitHub Pages deployment (`.github/workflows/pages.yml`)
 
-`.github/workflows/pages.yml` stages `web/` into `_site/`, downloads `FireRedVita-WebPayload.zip`
-and `web-manifest.json` from the latest non-draft, non-prerelease GitHub Release targeting
-`main` (or an explicit manual dispatch release tag), validates every file hash against
-`web-manifest.json`, and publishes `_site/` to GitHub Pages automatically on `push` to `main` and
-on `release` events (`published` / `edited`) so `app.js` fetches the payload same-origin without
-CORS redirects.
+`.github/workflows/pages.yml` stages `web/` into `_site/`, resolves the latest published
+non-draft, non-prerelease GitHub Release carrying both `FireRedVita-WebPayload.zip` and
+`web-manifest.json` (preferring `/releases/latest` and falling back to the newest release by
+published timestamp, or an explicit manual dispatch release tag), validates every file hash
+against `web-manifest.json`, and publishes `_site/` to GitHub Pages automatically on `push` to
+`main` and on `release` events (`published` / `edited` / `released`). `web/js/app.js` fetches
+`web-manifest.json` and `FireRedVita-WebPayload.zip` with `no-store` caching and a versioned
+query parameter so returning browsers always pull the newly released payload same-origin
+without CORS redirects or stale HTTP cache mismatches.

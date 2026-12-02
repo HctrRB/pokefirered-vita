@@ -11,6 +11,7 @@ on:
     types:
       - published
       - edited
+      - released
   workflow_dispatch:
     inputs:
       release_tag:
@@ -31,9 +32,7 @@ jobs:
   build-site:
     if: >-
       github.event_name != 'release' ||
-      (github.event.release.target_commitish == 'main' &&
-       !github.event.release.draft &&
-       !github.event.release.prerelease)
+      (!github.event.release.draft && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -51,33 +50,52 @@ jobs:
           mkdir -p _site
           cp -R web/. _site/
 
-      - name: Attach clean WebPayload from latest main Release
+      - name: Attach clean WebPayload from latest GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_TAG: ${{ inputs.release_tag }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           RESOLVED_TAG="${TARGET_TAG}"
           if [[ -z "${RESOLVED_TAG}" ]]; then
             RELEASES_JSON="$(mktemp)"
+            LATEST_JSON="$(mktemp)"
             gh api "repos/${REPO}/releases?per_page=30" > "${RELEASES_JSON}"
-            RESOLVED_TAG="$(python3 - "${RELEASES_JSON}" <<'PY'
+            gh api "repos/${REPO}/releases/latest" > "${LATEST_JSON}" || echo "{}" > "${LATEST_JSON}"
+            RESOLVED_TAG="$(python3 - "${LATEST_JSON}" "${RELEASES_JSON}" "${EVENT_RELEASE_TAG}" <<'PY'
           import json, sys
-          with open(sys.argv[1], encoding="utf-8") as fh:
-              releases = json.load(fh)
-          for rel in releases:
-              if rel.get("draft") or rel.get("prerelease"):
-                  continue
-              if rel.get("target_commitish") != "main":
-                  continue
+
+          REQUIRED = {"FireRedVita-WebPayload.zip", "web-manifest.json"}
+
+          def has_bundle(rel):
+              if not isinstance(rel, dict) or rel.get("draft") or rel.get("prerelease"):
+                  return False
               names = {a.get("name") for a in rel.get("assets", [])}
-              if {"FireRedVita-WebPayload.zip", "web-manifest.json"}.issubset(names):
-                  print(rel["tag_name"])
-                  break
+              return REQUIRED.issubset(names)
+
+          with open(sys.argv[1], encoding="utf-8") as fh:
+              latest = json.load(fh)
+          with open(sys.argv[2], encoding="utf-8") as fh:
+              releases = json.load(fh)
+          event_tag = sys.argv[3].strip()
+
+          if has_bundle(latest):
+              print(latest["tag_name"])
+          else:
+              candidates = [r for r in releases if has_bundle(r)]
+              candidates.sort(key=lambda r: r.get("published_at") or r.get("created_at") or "", reverse=True)
+              if event_tag:
+                  matching = [r for r in candidates if r.get("tag_name") == event_tag]
+                  if matching:
+                      print(matching[0]["tag_name"])
+                      sys.exit(0)
+              if candidates:
+                  print(candidates[0]["tag_name"])
           PY
           )"
-            rm -f "${RELEASES_JSON}"
+            rm -f "${RELEASES_JSON}" "${LATEST_JSON}"
           fi
 
           if [[ -n "${RESOLVED_TAG}" ]]; then
