@@ -359,6 +359,17 @@ uint32_t Port_GetAssetSizeExact(const void *const ptr)
     return rec->totalRawSize - interior;
 }
 
+uint32_t Port_GetWholeStubAssetSize(const void *const ptr)
+{
+    uint32_t interior = 0u;
+    const struct VitaAssetRecord *const rec = FindRecord(ptr, NULL, &interior);
+
+    /* Expand sizeof(stub) == sizeof(u16) only when ptr is the exact base of a 1-element u16 stub. */
+    if (rec == NULL || interior != 0u || rec->stubSize != sizeof(uint16_t))
+        return 0u;
+    return rec->totalRawSize;
+}
+
 bool Port_LoadAssetPointerToBuffer(const void *const ptr, void *const dest, const uint32_t maxSize)
 {
     const uint32_t assetSize = Port_GetAssetSizeExact(ptr);

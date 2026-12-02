@@ -1,4 +1,5 @@
 #include "global.h"
+#include "port_platform.h"
 #include "gflib.h"
 #include "text_window.h"
 #include "text_window_graphics.h"
@@ -298,7 +299,7 @@ void InitMonMarkingsMenu(struct MonMarkingsMenu *ptr)
 static void BufferMenuWindowTiles(void)
 {
     const struct TextWindowGraphics *frame = GetUserWindowGraphics(TextWindow_PlayerFrameType());
-    sMenu->frameTiles = frame->tiles;
+    sMenu->frameTiles = PORT_RES(frame->tiles);
     sMenu->framePalette = frame->palette;
     sMenu->tileLoadState = 0;
     CpuFill16(0, sMenu->windowSpriteTiles, sizeof(sMenu->windowSpriteTiles));

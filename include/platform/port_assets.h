@@ -19,6 +19,7 @@ const void *Port_ResolveAssetPointer(const void *ptr);
 const void *Port_ResolveAssetPointerSized(const void *ptr, uint32_t expectedSize);
 uint32_t Port_GetAssetSize(const void *ptr);
 uint32_t Port_GetAssetSizeExact(const void *ptr);
+uint32_t Port_GetWholeStubAssetSize(const void *ptr);
 bool Port_LoadAssetPointerToBuffer(const void *ptr, void *dest, uint32_t maxSize);
 bool Port_LoadAssetPointerToBufferSized(const void *ptr, void *dest, uint32_t exactSize);
 bool Port_LoadAssetRangeToBuffer(const void *ptr, uint32_t offset, void *dest, uint32_t size);

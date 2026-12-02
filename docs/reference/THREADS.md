@@ -41,7 +41,7 @@ threads; moving the GXM display queue off Core 0 crashes the GPU driver on PS Vi
 
 | Data | Writer | Reader | Synchronization / Invariant | Remaining target (Phases F6–F7) |
 |---|---|---|---|---|
-| `gGameFrameSlots` (`4` x 32-byte aligned `GameFrame`) | Core 1 (`GameFrame_CaptureAndPublish` inside `VBlankIntrWait`) | Core 0 (`GameFrame_Pin` / `GameFrame_Get` inside `MainThread_Run`) | Lock-free 4-slot ring in `vita_game_frame.c`; Core 1 never overwrites `sLatest` or `sPinned`; carries `VOXEL_SUPPORTED` `VoxelEntitySnapshot` (`wilds`, 1x1/1x2 doors, follower) & `GameFrameBattle` flags alongside `sMapMutationLock` | Populate Stage 2 window & HUD mirrors (`Phase F7`) |
+| `gGameFrameSlots` (`4` x 32-byte aligned `GameFrame`) | Core 1 (`GameFrame_CaptureAndPublish` inside `VBlankIntrWait`) | Core 0 (`GameFrame_Pin` / `GameFrame_Get` inside `MainThread_Run`) | Lock-free 4-slot ring in `vita_game_frame.c`; Core 1 never overwrites `sLatest` or `sPinned`; carries `VOXEL_SUPPORTED` `VoxelEntitySnapshot` (`wilds`, 1x1/1x2 doors, follower) & `GameFrameBattle` flags alongside `sMapMutationLock` (`GameFrame_IsMapLocked` / `GameFrame_CurrentMapEpoch` atomic helpers for Core 2, `SetCurrentMapLayout` guarded by `GameFrame_BeginMapMutation`, `Frame_UpdateAtlas`/`Frame_SelectChunks` frozen while `f->mapLocked`) | Active (`0` violations across Core 0/1/2) |
 | `sSnapshots` (`VOXEL_FLY_SNAP_SLOTS` `VoxelFlySnapshot` ring, `voxel_fly_game.c`) | Core 1 (`VoxelFlyGame_Tick`, `VoxelFlyGame_OnReset`) | Core 0 (`VoxelFly_GetSnapshot`) | Triple-buffered lock-free atomic snapshot (`sSnapIdx`, acquire/release) plus `sDrawnWarpVersion` feedback (`VoxelFly_NotifyFrameDrawn`) | Active under single-clock 3D vblank pacing (`Phase F6`) |
 | `sGameTextureRing` (`VITA_GAME_TEXTURE_RING = 3`, `sFrameImage`, `sConverted`) | Core 0/2 (`VDraw` -> `DrawFrameToTexture`) | Core 0 (`RenderGameTexture`) | 3-slot texture ring so `glTexSubImage2D` never touches an in-flight swap texture; `VBlankIntrWait()` runs `GbaEngine_StepVCount()` / `GbaEngine_StepHBlankScanlines()` on Core 1 only | Used for GBA/2D scenes & Pass 6 overlay (`Phases F5–F7`) |
 | `UiDrawList` triple-buffered ring (`ui_draw.c`) | Core 1 (`Ui_Tick()` -> `UiDraw_Publish`) | Core 0 (`Ui_Render()` Pass 7 via `UI_VBO_RING_SIZE = 4`) | `__atomic_exchange_n` triple-buffered display list + in-place `vglGetTexDataPointer` 64x64 sprite cells (`UI_SPR_IDLE_TICKS = 4`) | Active (`F7a–F7b-1`), extended to remaining screens in `F7b-2–F7c` |
@@ -51,10 +51,13 @@ threads; moving the GXM display queue off Core 0 crashes the GPU driver on PS Vi
 
 ## Core boundary rules (mandatory for all new code)
 
-1. **Core 1 owns all game state.** Core 0 and Core 2 may never invoke functions in
-   `game_combined.o` nor read/write `gamedata`/`gamebss` directly outside `tools/core_boundary/allow.txt`.
-   In particular, NEVER call `GetMonData3` or `GetMonData2` off Core 1 (they decrypt/re-encrypt
-   Pokémon substructures in place and call `GAME_THREAD_ONLY()`).
+1. **Core 1 owns all game state; Core 0 owns `gGameFrameCore0`.** Core 0 and Core 2 may never invoke
+   functions in `game_combined.o` nor read/write `gamedata`/`gamebss` directly outside
+   `tools/core_boundary/allow.txt`, and Core 1 and Core 2 workers may never read `gGameFrameCore0` or
+   call `GameFrame_Pin`/`GameFrame_Unpin`/`GameFrame_MapSettled` (enforced by
+   `tools/core_boundary/check_core_boundary.py`). In particular, NEVER call `GetMonData3` or
+   `GetMonData2` off Core 1 (they decrypt/re-encrypt Pokémon substructures in place and call
+   `GAME_THREAD_ONLY()`).
 2. **Capture on Core 1, read on Core 0.** Any game telemetry, HUD mirror, widescreen scene policy,
    Help System / Quest Log / Save Failed flag, or 3D world state needed for rendering must be
    captured on Core 1 inside `VBlankIntrWait()` into `GameFrame` and read back purely from the pinned

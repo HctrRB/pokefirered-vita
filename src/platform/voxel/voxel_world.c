@@ -9,7 +9,10 @@
 
 #include "global.h"
 #include "main.h"
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wignored-qualifiers"
 #include "overworld.h"
+#pragma GCC diagnostic pop
 #include "event_data.h"
 #include "constants/layouts.h"
 #include "fieldmap.h"

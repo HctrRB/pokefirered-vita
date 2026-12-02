@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Audit Emerald Vita web payloads and build artifacts for accidental ROM bytes.
+"""Audit FireRed Vita web payloads and build artifacts for accidental ROM bytes.
 
-Verifies `EmeraldVita-WebPayload.zip`, `web-manifest.json`, `emeraldvita.recipe`
+Verifies `FireRedVita-WebPayload.zip`, `web-manifest.json`, `fireredvita.recipe`
 precompiled programs, `ui_atlas_clean.bin`, and binary payloads against
 clean GBA ROMs using exact sliding-window matching.
 """
@@ -273,7 +273,7 @@ def audit_web_payload(
     max_own_texels: int,
     tolerance: int,
 ) -> tuple[list[Finding], dict]:
-    """Audit EmeraldVita-WebPayload.zip against manifest rules and ROM indexes."""
+    """Audit FireRedVita-WebPayload.zip against manifest rules and ROM indexes."""
     findings: list[Finding] = []
     report: dict = {"zip": str(zip_path), "files": {}, "recipes": {}}
     binary_allow = set(allow.get("allow", {}).get("binary_paths", ()))
@@ -351,7 +351,7 @@ def _load_allow(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--zip", type=Path, required=True, help="EmeraldVita-WebPayload.zip to audit")
+    ap.add_argument("--zip", type=Path, required=True, help="FireRedVita-WebPayload.zip to audit")
     ap.add_argument("--web-payload", action="store_true", help="Run full web payload + manifest + recipe + ROM audit")
     ap.add_argument("--rom", type=Path, action="append", default=[], help="Clean GBA ROM path (repeatable)")
     ap.add_argument("--allow", type=Path, default=DEFAULT_ALLOW_PATH, help="Allowlist TOML path")

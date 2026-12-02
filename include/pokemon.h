@@ -254,7 +254,7 @@ struct BattleMove
 struct SpindaSpot
 {
     u8 x, y;
-    u16 image[SPINDA_SPOT_HEIGHT];
+    const u16 *image;
 };
 
 struct __attribute__((packed)) LevelUpMove

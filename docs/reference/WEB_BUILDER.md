@@ -45,9 +45,14 @@ When `PORT_EXTERNAL_ASSETS` is enabled in `CMakeLists.txt`, game data is kept ou
   `Port_ResolveAssetPointerSized`, `Port_IsAssetStub`, or `Port_GetAssetSizeExact` (always called
   on the original stub pointer before pointer arithmetic):
   - `DmaCopyLarge_ResolveSrc` before block-loop DMA advances (`include/gba/macro.h`).
-  - `LoadPalette` (`src/palette.c`) and `RequestDma3Copy` (`src/dma3_manager.c`).
+  - `LoadPalette` (`src/palette.c`, expanding `sizeof(u16)` stubs strictly via
+    `Port_GetWholeStubAssetSize` at interior offset `0`) and `RequestDma3Copy` (`src/dma3_manager.c`).
   - `PortDoor_Get` (`src/field_door.c`): checks `Port_GetAssetSizeExact` and `Port_IsAssetStub` on
     `sPortDoor.gfx->tiles` before applying `sPortDoor.offset`.
+  - `GetTextWindowPalette` (`src/text_window.c`), `BufferMenuWindowTiles` (`src/mon_markings.c`),
+    `LoadSpriteGraphicsAndAllocateManager` (`src/slot_machine.c`), `SpindaSpot` (`src/pokemon.c`),
+    and `CyclePalette` (`src/wireless_communication_status_screen.c`) resolve standalone `INCBIN`
+    stubs before indexing or passing sub-palettes.
 
 ## 2. Clean payload packaging (`tools/vita_pak/`)
 

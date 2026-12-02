@@ -98,11 +98,11 @@ void LoadCompressedPalette(const u32 *src, u16 offset, u16 size)
 void LoadPalette(const void *src, u16 offset, u16 size)
 {
 #ifdef PORT_BRIDGE
-    // An INCBIN is a one-element stub here, so sizeof(palette) is one color:
-    // the size of a whole-palette load is the asset's own.
+    // A 1D INCBIN_U16 is a one-element stub here, so sizeof(palette) is one color:
+    // expand only when src is the exact base of a 2-byte stub (never an interior color pointer).
     if (size == sizeof(u16))
     {
-        u32 assetSize = Port_GetAssetSizeExact(src);
+        u32 assetSize = Port_GetWholeStubAssetSize(src);
 
         if (assetSize > size && assetSize <= PLTT_SIZE && assetSize % sizeof(u16) == 0)
             size = assetSize;

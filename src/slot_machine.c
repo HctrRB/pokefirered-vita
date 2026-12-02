@@ -421,17 +421,6 @@ static const struct CompressedSpriteSheet sSpriteSheets[] = {
     {.data = sDigits_Tiles,    .size = 0x280, .tag = GFXTAG_DIGITS},
 };
 
-static const struct SpritePalette sSpritePalettes[] = {
-    {.data = sReelIcons_Pal[0], .tag = PALTAG_REEL_ICONS_0},
-    {.data = sReelIcons_Pal[1], .tag = PALTAG_REEL_ICONS_1},
-    {.data = sReelIcons_Pal[2], .tag = PALTAG_REEL_ICONS_2},
-    {.data = sReelIcons_Pal[3], .tag = PALTAG_REEL_ICONS_3},
-    {.data = sReelIcons_Pal[4], .tag = PALTAG_REEL_ICONS_4},
-    {.data = sClefairy_Pal,     .tag = PALTAG_CLEFAIRY},
-    {.data = sDigits_Pal,       .tag = PALTAG_DIGITS},
-    {}
-};
-
 static const u16 sReelIconPaletteTags[] = {
 #if defined(FIRERED)
     [ICON_7]         = PALTAG_REEL_ICONS_2,
@@ -1793,10 +1782,21 @@ static bool32 GetWinFlagByLine(int lineId)
 static bool32 LoadSpriteGraphicsAndAllocateManager(void)
 {
     s32 i;
+    const u16 (*reelPals)[16] = PORT_RES(sReelIcons_Pal);
+    const struct SpritePalette pals[] = {
+        {.data = reelPals[0],   .tag = PALTAG_REEL_ICONS_0},
+        {.data = reelPals[1],   .tag = PALTAG_REEL_ICONS_1},
+        {.data = reelPals[2],   .tag = PALTAG_REEL_ICONS_2},
+        {.data = reelPals[3],   .tag = PALTAG_REEL_ICONS_3},
+        {.data = reelPals[4],   .tag = PALTAG_REEL_ICONS_4},
+        {.data = sClefairy_Pal, .tag = PALTAG_CLEFAIRY},
+        {.data = sDigits_Pal,   .tag = PALTAG_DIGITS},
+        {}
+    };
 
     for (i = 0; i < ARRAY_COUNT(sSpriteSheets); i++)
         LoadCompressedSpriteSheet(&sSpriteSheets[i]);
-    LoadSpritePalettes(sSpritePalettes);
+    LoadSpritePalettes(pals);
     sSlotMachineGfxManager = Alloc(sizeof(*sSlotMachineGfxManager));
     if (sSlotMachineGfxManager == NULL)
         return FALSE;
@@ -2056,7 +2056,7 @@ static bool8 SlotsTask_GraphicsInit(u8 * state, struct SlotMachineSetupTaskData 
         SetBgTilemapBuffer(2, ptr->bg2TilemapBuffer);
         CopyToBgTilemapBuffer(2, sBg_Tilemap, 0, 0x00);
         CopyBgTilemapBufferToVram(2);
-        LoadPalette(sBg_Pal, BG_PLTT_ID(0), sizeof(sBg_Pal));
+        LoadPalette(sBg_Pal, BG_PLTT_ID(0), Port_GetAssetSizeSized(sBg_Pal, sizeof(sBg_Pal)));
         LoadPalette(sBgPal_MatchLines, BG_PLTT_ID(PALSLOT_LINE_BET), sizeof(sBgPal_MatchLines));
         LoadPalette(sCombosWindow_Pal, BG_PLTT_ID(7), sizeof(sCombosWindow_Pal));
         SetBackdropColor(RGB(30, 30, 31), pal);
@@ -2416,7 +2416,7 @@ static void Task_FlashWinningLine(u8 taskId)
         if (data[1] == 0)
         {
             u16 y = gSineTable[data[2]] >> 7;
-            LoadPalette(&sBgPal_PayoutLight[y], BG_PLTT_ID(1), sizeof(sBgPal_PayoutLight[0]));
+            LoadPalette(&PORT_RES(sBgPal_PayoutLight)[y], BG_PLTT_ID(1), sizeof(sBgPal_PayoutLight[0]));
             data[2] += 32;
             data[2] &= 0x7F;
             data[1] = 8;

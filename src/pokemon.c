@@ -1,6 +1,7 @@
 #define IS_POKEMON_C
 
 #include "global.h"
+#include "port_platform.h"
 #ifdef PLATFORM_VITA
 #include "3ds_extras.h"
 #include "platform/game_thread.h"
@@ -1355,12 +1356,17 @@ static const u16 sHoennToNationalOrder[NUM_SPECIES - 1] =
     HOENN_TO_NATIONAL(OLD_UNOWN_Z),
 };
 
+static const u16 sSpindaSpot0[] = INCBIN_U16("graphics/spinda_spots/spot_0.bin");
+static const u16 sSpindaSpot1[] = INCBIN_U16("graphics/spinda_spots/spot_1.bin");
+static const u16 sSpindaSpot2[] = INCBIN_U16("graphics/spinda_spots/spot_2.bin");
+static const u16 sSpindaSpot3[] = INCBIN_U16("graphics/spinda_spots/spot_3.bin");
+
 static const struct SpindaSpot sSpindaSpotGraphics[] =
 {
-    {.x = 16, .y = 7, .image = INCBIN_U16("graphics/spinda_spots/spot_0.bin")},
-    {.x = 40, .y = 8, .image = INCBIN_U16("graphics/spinda_spots/spot_1.bin")},
-    {.x = 22, .y = 25, .image = INCBIN_U16("graphics/spinda_spots/spot_2.bin")},
-    {.x = 34, .y = 26, .image = INCBIN_U16("graphics/spinda_spots/spot_3.bin")}
+    {.x = 16, .y = 7, .image = sSpindaSpot0},
+    {.x = 40, .y = 8, .image = sSpindaSpot1},
+    {.x = 22, .y = 25, .image = sSpindaSpot2},
+    {.x = 34, .y = 26, .image = sSpindaSpot3}
 };
 
 #include "data/pokemon/item_effects.h"
@@ -5411,10 +5417,11 @@ u16 SpeciesToCryId(u16 species)
         u8 x = sSpindaSpotGraphics[i].x + ((personality & 0x0F) - 8);           \
         u8 y = sSpindaSpotGraphics[i].y + (((personality & 0xF0) >> 4) - 8);    \
                                                                                 \
+        const u16 *spotImage = PORT_RES(sSpindaSpotGraphics[i].image);          \
         for (row = 0; row < SPINDA_SPOT_HEIGHT; row++)                          \
         {                                                                       \
             s32 column;                                                         \
-            s32 spotPixelRow = sSpindaSpotGraphics[i].image[row];               \
+            s32 spotPixelRow = spotImage[row];                                  \
                                                                                 \
             for (column = x; column < x + SPINDA_SPOT_WIDTH; column++)          \
             {                                                                   \

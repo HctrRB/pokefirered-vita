@@ -66,11 +66,23 @@ Ported directly from `pokeemerald-vita-3ds/src/platform/ui/`:
 - **Field Coexistence Fixes (`F7b-1`):**
   - `src/scrcmd.c` guards `START_BUTTON` (`ScriptContext_GetQuestLogInput`) behind `!Ui_OwnsFieldStart()`.
   - `src/help_system_util.c` blocks Help System (`RunHelpSystemCallback`) when `Ui_IsOpen() || Ui_ConsumesInput()`.
-  - `src/text_printer.c` maintains `gUiPrinterStart` / `GetTextPrinterForUi` so live dialogue boxes
-    track exact active strings; `src/script_menu.c` exposes `ScriptMenu_GetMultichoiceWindowForUi`
+  - `src/text_printer.c` maintains `gUiPrinterStart` / `gUiPrinterFont` / `GetTextPrinterForUi`
+    (snapshotting synchronous `speed == 0` / `TEXT_SKIP_DRAW` window-0 prints into a static buffer
+    so mirrors never dereference stack strings and yielding to GBA for `FONT_BRAILLE`);
+    `src/script_menu.c` exposes `ScriptMenu_GetMultichoiceWindowForUi`
     and `ScriptMenu_GetMonPicForUi` (rendering starter selection `208x216` preview cards in 3D);
     `src/money.c`, `src/coins.c`, and `src/list_menu.c` expose their BG0 window IDs so `OtherBg0Windows`
     only covers Pass 6 when every active window has a native mirror.
+  - Native Bag & Item reliability (`ui_game_items.c`, `ui_scr_bag.c`, `ui_scr_party.c`,
+    `ui_scr_playerpc.c`): Mail `CHECK` copies `struct Mail` by value and initializes blank mail via
+    `ClearMailStruct`; `ItemIdToBattleMoveId` is bounds-checked against `sTMHMMoves`; Fishing Rods
+    (`ItemUse_CanFish`) and Vs. Seeker (`ItemUse_CanUseVsSeekerOnCurrMap`) pre-validate before
+    closing the Bag; Repel records `sLastRepelItem` and plays `SE_REPEL`; Rare Candy displays the
+    stat-delta popup, runs level-up move learning/replacement (`UiGame_LevelUpNext` /
+    `UiGame_ReplaceLevelMove`), and allows B-cancelling level-up evolutions; Escape Rope, Evolution,
+    and Write Mail lock controls/freeze objects and return via `FieldCB2_UiReturnFromSubscreen`.
+    Title-screen GBA Options persist via `CtrSettings_GetInt`, and `SHOW IV/EV` (`ivs_evs`) is
+    exposed under `BATTLE`.
 - **Core 0 (`Ui_Render`, Pass 7):** Draws the active `UiDrawList` through a 4-slot dynamic VBO ring
   (`UI_VBO_RING_SIZE`) from one **`UI_TEX_W x UI_TEX_H` (`1024x2048`) RGBA8888 texture** (`8 MiB`
   unpacked via `Ui_UnpackTexel`):

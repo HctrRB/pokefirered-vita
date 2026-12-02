@@ -94,6 +94,7 @@ static inline bool Port_IsAssetStub(const void *ptr) { (void)ptr; return false; 
 static inline const char *Port_GetAssetPath(const void *ptr) { (void)ptr; return NULL; }
 static inline u32 Port_GetAssetSize(const void *ptr) { (void)ptr; return 0; }
 static inline u32 Port_GetAssetSizeExact(const void *base) { (void)base; return 0; }
+static inline u32 Port_GetWholeStubAssetSize(const void *base) { (void)base; return 0; }
 static inline u32 Port_GetAssetSizeSized(const void *ptr, u32 size) { (void)ptr; return size; }
 static inline bool Port_LoadAssetToBuffer(const char *path, void *dest, u32 maxSize)
 {

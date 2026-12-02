@@ -4107,7 +4107,7 @@ void Port_GetRegionMapArt(u8 region, const void **mapGfx, const void **mapTilema
 
 u32 Port_GetRegionMapPalSize(void)
 {
-    return sizeof(sRegionMap_Pal);
+    return Port_GetAssetSizeSized(sRegionMap_Pal, sizeof(sRegionMap_Pal));
 }
 
 // The player's map (REGIONMAP_*) and cell; a cell's centre is at

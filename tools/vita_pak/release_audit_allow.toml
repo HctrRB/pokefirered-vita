@@ -9,9 +9,9 @@ max_own_texels = 0
 forbidden_extensions = [".gba", ".agb", ".pak", ".vpk", ".sav", ".pyc", ".pyo"]
 web_payload_dirs = ["payload/", "python/", "licenses/"]
 
-# Standard GBA/Emerald non-ROM constants allowed if they appear as literal runs
+# Standard GBA/FireRed non-ROM constants allowed if they appear as literal runs
 # in compiled binaries or precompiled programs:
 [allow]
-# Paths in EmeraldVita-WebPayload.zip that may carry non-zero matches up to rom_tolerance_bytes
+# Paths in FireRedVita-WebPayload.zip that may carry non-zero matches up to rom_tolerance_bytes
 # (already subject to rom_tolerance_bytes globally, listed here only if an exact justified exception > tolerance arises):
 binary_paths = []

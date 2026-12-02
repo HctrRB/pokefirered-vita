@@ -7,6 +7,7 @@
 #endif
 #include "help_message.h"
 #include "new_menu_helpers.h"
+#include "port_platform.h"
 
 static void LoadUserWindowGfxByFrame(u8 windowId, u8 frameType, u16 destOffset, u8 palOffset);
 
@@ -185,5 +186,5 @@ const u16 *GetTextWindowPalette(u8 id)
         break;
     }
 
-    return (const u16 *)(gTextWindowPalettes) + id;
+    return (const u16 *)PORT_RES(gTextWindowPalettes) + id;
 }

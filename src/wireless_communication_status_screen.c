@@ -47,23 +47,40 @@ static void CB2_InitWirelessCommunicationScreen(void);
 static void WCSS_AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 * str, u8 x, u8 y, u8 palIdx);
 static bool32 UpdateCommunicationCounts(u32 * counts, u32 * lastCounts, u32 * activities, u8 taskId);
 
-static const u16 sPalettes[][16] = {
-    INCBIN_U16("graphics/wireless_status_screen/default.gbapal"),
-    {}, // All black. Never read
-    INCBIN_U16("graphics/wireless_status_screen/anim_00.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_01.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_02.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_03.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_04.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_05.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_06.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_07.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_08.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_09.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_10.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_11.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_12.gbapal"),
-    INCBIN_U16("graphics/wireless_status_screen/anim_13.gbapal")
+static const u16 sPalDefault[] = INCBIN_U16("graphics/wireless_status_screen/default.gbapal");
+static const u16 sPalEmpty[16] = {0}; // All black. Never read
+static const u16 sPalAnim00[]  = INCBIN_U16("graphics/wireless_status_screen/anim_00.gbapal");
+static const u16 sPalAnim01[]  = INCBIN_U16("graphics/wireless_status_screen/anim_01.gbapal");
+static const u16 sPalAnim02[]  = INCBIN_U16("graphics/wireless_status_screen/anim_02.gbapal");
+static const u16 sPalAnim03[]  = INCBIN_U16("graphics/wireless_status_screen/anim_03.gbapal");
+static const u16 sPalAnim04[]  = INCBIN_U16("graphics/wireless_status_screen/anim_04.gbapal");
+static const u16 sPalAnim05[]  = INCBIN_U16("graphics/wireless_status_screen/anim_05.gbapal");
+static const u16 sPalAnim06[]  = INCBIN_U16("graphics/wireless_status_screen/anim_06.gbapal");
+static const u16 sPalAnim07[]  = INCBIN_U16("graphics/wireless_status_screen/anim_07.gbapal");
+static const u16 sPalAnim08[]  = INCBIN_U16("graphics/wireless_status_screen/anim_08.gbapal");
+static const u16 sPalAnim09[]  = INCBIN_U16("graphics/wireless_status_screen/anim_09.gbapal");
+static const u16 sPalAnim10[]  = INCBIN_U16("graphics/wireless_status_screen/anim_10.gbapal");
+static const u16 sPalAnim11[]  = INCBIN_U16("graphics/wireless_status_screen/anim_11.gbapal");
+static const u16 sPalAnim12[]  = INCBIN_U16("graphics/wireless_status_screen/anim_12.gbapal");
+static const u16 sPalAnim13[]  = INCBIN_U16("graphics/wireless_status_screen/anim_13.gbapal");
+
+static const u16 *const sPalettes[] = {
+    sPalDefault,
+    sPalEmpty,
+    sPalAnim00,
+    sPalAnim01,
+    sPalAnim02,
+    sPalAnim03,
+    sPalAnim04,
+    sPalAnim05,
+    sPalAnim06,
+    sPalAnim07,
+    sPalAnim08,
+    sPalAnim09,
+    sPalAnim10,
+    sPalAnim11,
+    sPalAnim12,
+    sPalAnim13
 };
 static const u32 sBgTiles_Gfx[] = INCBIN_U32("graphics/wireless_status_screen/bg.4bpp.lz");
 static const u16 sBgTiles_Tilemap[] = INCBIN_U16("graphics/wireless_status_screen/bg.bin");
@@ -223,7 +240,7 @@ static void CB2_InitWirelessCommunicationScreen(void)
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
     ChangeBgY(1, 0, BG_COORD_SET);
-    LoadPalette(sPalettes, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sPalettes[0], BG_PLTT_ID(0), PLTT_SIZE_4BPP);
     Menu_LoadStdPalAt(BG_PLTT_ID(15));
     DynamicPlaceholderTextUtil_Reset();
     FillBgTilemapBufferRect(0, 0x000, 0, 0, 32, 32, 15);

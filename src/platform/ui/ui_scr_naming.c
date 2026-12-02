@@ -309,7 +309,7 @@ static void Build(void)
     else
         UiDraw_Sprite(UI_SPR_BALL, 106, 176, 4);
 
-    char q[64];
+    char q[96];
     if (sTemplate == NAMING_SCREEN_CAUGHT_MON || sTemplate == NAMING_SCREEN_NICKNAME)
     {
         UiGame_SpeciesName(sSpecies, buf, sizeof(buf));
