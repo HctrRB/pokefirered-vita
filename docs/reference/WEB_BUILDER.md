@@ -1,7 +1,7 @@
 # Web VPK Builder and externalized game data
 
 Type: reference · Audience: developers · Status: current
-Verified against: `branch-build-web` (`PORT_EXTERNAL_ASSETS` + `release_audit.py --strict` + `test_web.py`)
+Verified against: `main` (`0.1-test-release`, `PORT_EXTERNAL_ASSETS` + `release_audit.py --strict` + `test_web.py`)
 
 How the port separates copyrighted game data from `eboot.bin` (`PORT_EXTERNAL_ASSETS`) so players
 can build their own `pokefirered.vpk` directly in a browser without installing VitaSDK, vitaGL or
