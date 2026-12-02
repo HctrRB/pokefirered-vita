@@ -3,7 +3,7 @@
  * and browser-based VPK generator.
  */
 
-import { applyLanguage, detectInitialLang, t } from "./i18n.js?v=20261202";
+import { applyLanguage, detectInitialLang, t } from "./i18n.js?v=20261202b";
 import { inspectRomFile, readPayloadManifest } from "./rom-check.js?v=20261202";
 
 const DEFAULT_MANIFEST_URL = "./web-manifest.json";
@@ -14,24 +14,20 @@ const GITHUB_RELEASES_API = "https://api.github.com/repos/HctrRB/pokefirered-vit
 const STAGE_ORDER = Object.freeze(["rom", "data", "scenery", "verify"]);
 const HERO_PREVIEW_MODES = Object.freeze({
   hd2d: {
-    webp: "assets/web/captures/01-mode-3d-hd2d.webp",
     jpg: "assets/web/captures/01-mode-3d-hd2d.jpg",
     capKey: "gal_cap_1"
   },
   voxel: {
-    webp: "assets/web/captures/02-mode-3d-normal.webp",
     jpg: "assets/web/captures/02-mode-3d-normal.jpg",
     capKey: "gal_cap_2"
   },
   classic: {
-    webp: "assets/web/captures/03-mode-2d-classic.webp",
     jpg: "assets/web/captures/03-mode-2d-classic.jpg",
     capKey: "gal_cap_3"
   },
   ui: {
-    webp: "assets/web/captures/07-ui-hub-route1.webp",
-    jpg: "assets/web/captures/07-ui-hub-route1.jpg",
-    capKey: "gal_cap_7"
+    jpg: "assets/web/captures/06-ui-hub-pewter.jpg",
+    capKey: "gal_cap_6"
   }
 });
 

@@ -289,7 +289,10 @@ class WebFrontendTests(unittest.TestCase):
 
         ins = Inspector()
         ins.feed(html_text)
-        self.assertGreaterEqual(ins.capture_slot_count, 9)
+        self.assertEqual(ins.capture_slot_count, 7)
+        for cap_rel in re.findall(r'assets/web/captures/[A-Za-z0-9_.-]+\.jpg', html_text):
+            cap_bytes = (web_root / cap_rel).read_bytes()
+            self.assertEqual(cap_bytes[:2], b"\xff\xd8", cap_rel)
         for key in ins.i18n_keys:
             self.assertIn(key, en_keys, f"HTML data-i18n={key!r} missing from i18n.js")
 
