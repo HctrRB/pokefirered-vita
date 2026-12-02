@@ -383,7 +383,7 @@ void StoreSpriteCallbackInData6(struct Sprite *sprite, SpriteCallback callback)
 
 static void SetCallbackToStoredInData6(struct Sprite *sprite)
 {
-    u32 callback = (u16)sprite->data[6] | (sprite->data[7] << 16);
+    u32 callback = (u32)(u16)sprite->data[6] | ((u32)(u16)sprite->data[7] << 16);
     
     sprite->callback = (SpriteCallback)callback;
 }
@@ -1832,7 +1832,7 @@ void StorePointerInVars(s16 *lo, s16 *hi, const void *ptr)
 
 void *LoadPointerFromVars(s16 lo, s16 hi)
 {
-    return (void *)((u16)lo | ((u16)hi << 16));
+    return (void *)((uintptr_t)(u16)lo | ((uintptr_t)(u16)hi << 16));
 }
 
 void BattleAnimHelper_SetSpriteSquashParams(struct Task *task, u8 spriteId, s16 xScaleStart, s16 yScaleStart, s16 xScaleEnd, s16 yScaleEnd, u16 duration)

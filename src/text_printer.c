@@ -7,6 +7,7 @@ static EWRAM_DATA struct TextPrinter sTextPrinters[NUM_TEXT_PRINTERS] = {0};
 
 #ifdef PLATFORM_VITA
 const u8 *gUiPrinterStart[WINDOWS_MAX];
+u8 gUiPrinterFont[WINDOWS_MAX];
 u32 gUiPrinterSerial;
 u32 gUiPrinterWinSerial[WINDOWS_MAX];
 
@@ -80,7 +81,10 @@ u16 AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 
 void TextPrinter_ClearUiStart(u8 windowId)
 {
     if (windowId < WINDOWS_MAX)
+    {
         gUiPrinterStart[windowId] = NULL;
+        gUiPrinterFont[windowId] = 0;
+    }
 }
 
 void TextPrinter_ClearAllUiStarts(void)
@@ -88,7 +92,10 @@ void TextPrinter_ClearAllUiStarts(void)
     u8 i;
 
     for (i = 0; i < WINDOWS_MAX; i++)
+    {
         gUiPrinterStart[i] = NULL;
+        gUiPrinterFont[i] = 0;
+    }
 }
 #endif
 
@@ -104,6 +111,7 @@ bool16 AddTextPrinter(struct TextPrinterTemplate *textSubPrinter, u8 speed, void
     if (textSubPrinter->windowId < WINDOWS_MAX)
     {
         gUiPrinterStart[textSubPrinter->windowId] = textSubPrinter->currentChar;
+        gUiPrinterFont[textSubPrinter->windowId] = textSubPrinter->fontId;
         gUiPrinterSerial++;
         gUiPrinterWinSerial[textSubPrinter->windowId] = gUiPrinterSerial;
     }

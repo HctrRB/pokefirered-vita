@@ -1981,13 +1981,19 @@ u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
                 break;
             case B_TXT_CURRENT_MOVE: // current move name
                 if (sBattleMsgDataPtr->currentMove >= MOVES_COUNT)
-                    toCpy = (const u8 *)&sATypeMove_Table[gBattleStruct->stringMoveType];
+                {
+                    u8 mt = gBattleStruct->stringMoveType < NUMBER_OF_MON_TYPES ? gBattleStruct->stringMoveType : TYPE_NORMAL;
+                    toCpy = sATypeMove_Table[mt];
+                }
                 else
                     toCpy = gMoveNames[sBattleMsgDataPtr->currentMove];
                 break;
             case B_TXT_LAST_MOVE: // originally used move name
                 if (sBattleMsgDataPtr->originallyUsedMove >= MOVES_COUNT)
-                    toCpy = (const u8 *)&sATypeMove_Table[gBattleStruct->stringMoveType];
+                {
+                    u8 mt = gBattleStruct->stringMoveType < NUMBER_OF_MON_TYPES ? gBattleStruct->stringMoveType : TYPE_NORMAL;
+                    toCpy = sATypeMove_Table[mt];
+                }
                 else
                     toCpy = gMoveNames[sBattleMsgDataPtr->originallyUsedMove];
                 break;
@@ -2195,27 +2201,36 @@ u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
                 break;
             }
 
-            // missing if (toCpy != NULL) check
-            while (*toCpy != EOS)
+            const u32 dstLimit = (dst == gDisplayedStringBattle) ? (sizeof(gDisplayedStringBattle) - 4) : 1020u;
+            if (toCpy != NULL)
             {
-                dst[dstId++] = *toCpy;
-                toCpy++;
+                while (*toCpy != EOS)
+                {
+                    if (dstId < dstLimit)
+                        dst[dstId++] = *toCpy;
+                    toCpy++;
+                }
             }
             if (*src == B_TXT_TRAINER1_LOSE_TEXT || *src == B_TXT_TRAINER1_WIN_TEXT
              || *src == B_TXT_TRAINER2_LOSE_TEXT || *src == B_TXT_TRAINER2_WIN_TEXT)
             {
-                dst[dstId++] = EXT_CTRL_CODE_BEGIN;
-                dst[dstId++] = EXT_CTRL_CODE_PAUSE_UNTIL_PRESS;
+                if (dstId + 2 < dstLimit + 3)
+                {
+                    dst[dstId++] = EXT_CTRL_CODE_BEGIN;
+                    dst[dstId++] = EXT_CTRL_CODE_PAUSE_UNTIL_PRESS;
+                }
             }
         }
         else
         {
-            dst[dstId++] = *src;
+            const u32 dstLimit = (dst == gDisplayedStringBattle) ? (sizeof(gDisplayedStringBattle) - 4) : 1020u;
+            if (dstId < dstLimit)
+                dst[dstId++] = *src;
         }
         src++;
     }
 
-    dst[dstId++] = *src;
+    dst[dstId++] = EOS;
 
     return dstId;
 }

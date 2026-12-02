@@ -768,6 +768,17 @@ static void AnimTask_TintPalettes(u8 taskId)
 #undef tColorG
 #undef tColorB
 
+static u16 *ShakeTargetPtr(s16 mode)
+{
+    switch (mode)
+    {
+    case 0:  return &gBattle_BG3_X;
+    case 1:  return &gBattle_BG3_Y;
+    case 2:  return (u16 *)&gSpriteCoordOffsetX;
+    default: return (u16 *)&gSpriteCoordOffsetY;
+    }
+}
+
 static void AnimShakeMonOrBattleTerrain(struct Sprite *sprite)
 {
     u16 var0;
@@ -777,24 +788,8 @@ static void AnimShakeMonOrBattleTerrain(struct Sprite *sprite)
     sprite->data[1] = gBattleAnimArgs[1];
     sprite->data[2] = gBattleAnimArgs[1];
     sprite->data[3] = gBattleAnimArgs[2];
-
-    switch (gBattleAnimArgs[3])
-    {
-    case 0:
-        StoreSpriteCallbackInData6(sprite, (void *)&gBattle_BG3_X);
-        break;
-    case 1:
-        StoreSpriteCallbackInData6(sprite, (void *)&gBattle_BG3_Y);
-        break;
-    case 2:
-        StoreSpriteCallbackInData6(sprite, (void *)&gSpriteCoordOffsetX);
-        break;
-    default:
-        StoreSpriteCallbackInData6(sprite, (void *)&gSpriteCoordOffsetY);
-        break;
-    }
-    sprite->data[4] = *(u16 *)(sprite->data[6] | (sprite->data[7] << 16));
     sprite->data[5] = gBattleAnimArgs[3];
+    sprite->data[4] = *ShakeTargetPtr(sprite->data[5]);
     var0 = sprite->data[5] - 2;
     if (var0 < 2)
         AnimShakeMonOrBattleTerrain_UpdateCoordOffsetEnabled();
@@ -816,13 +811,13 @@ static void AnimShakeMonOrBattleTerrain_Step(struct Sprite *sprite)
         else
         {
             sprite->data[1] = sprite->data[2];
-            *(u16 *)(sprite->data[6] | (sprite->data[7] << 16)) += sprite->data[0];
+            *ShakeTargetPtr(sprite->data[5]) += sprite->data[0];
             sprite->data[0] = -sprite->data[0];
         }
     }
     else
     {
-        *(u16 *)(sprite->data[6] | (sprite->data[7] << 16)) = sprite->data[4];
+        *ShakeTargetPtr(sprite->data[5]) = sprite->data[4];
         var0 = sprite->data[5] - 2;
         if (var0 < 2)
             for (i = 0; i < gBattlersCount; ++i)

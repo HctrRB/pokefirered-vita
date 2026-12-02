@@ -263,6 +263,8 @@ static void GenerateWildMon(u16 species, u8 level, u8 slot)
     else
     {
         chamber = gSaveBlock1Ptr->location.mapNum - MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER);
+        if (chamber < 0 || chamber >= (s32)ARRAY_COUNT(sUnownLetterSlots))
+            chamber = 0;
         personality = GenerateUnownPersonalityByLetter(sUnownLetterSlots[chamber][slot]);
         CreateMon(&gEnemyParty[0], species, level, USE_RANDOM_IVS, TRUE, personality, FALSE, 0);
     }

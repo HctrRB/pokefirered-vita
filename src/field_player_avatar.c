@@ -499,7 +499,12 @@ static bool8 IsPlainForFreeMove(s16 x, s16 y)
         && !MetatileBehavior_IsEscalator(behavior)
         && !MetatileBehavior_IsRockStairs(behavior)
         && !MetatileBehavior_IsSpinTile(behavior)
-        && !MetatileBehavior_IsIce_2(behavior);
+        && !MetatileBehavior_IsIce_2(behavior)
+        && !MetatileBehavior_IsWarpPad(behavior)
+        && !MetatileBehavior_IsFallWarp(behavior)
+        && !MetatileBehavior_IsNonAnimDoor(behavior)
+        && !MetatileBehavior_IsThinIce(behavior)
+        && !MetatileBehavior_IsCrackedIce(behavior);
 }
 
 // Free movement (the 3DS options' FREE MOVE): the player walks any way the

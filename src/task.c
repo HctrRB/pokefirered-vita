@@ -156,7 +156,7 @@ void SwitchTaskToFollowupFunc(u8 taskId)
 {
     u8 followupFuncIndex = NUM_TASK_DATA - 2; // Should be const.
 
-    gTasks[taskId].func = (TaskFunc)((u16)(gTasks[taskId].data[followupFuncIndex]) | (gTasks[taskId].data[followupFuncIndex + 1] << 16));
+    gTasks[taskId].func = (TaskFunc)((uintptr_t)(u16)(gTasks[taskId].data[followupFuncIndex]) | ((uintptr_t)(u16)(gTasks[taskId].data[followupFuncIndex + 1]) << 16));
 }
 
 bool8 FuncIsActiveTask(TaskFunc func)
@@ -205,7 +205,7 @@ void SetWordTaskArg(u8 taskId, u8 dataElem, unsigned long value)
 u32 GetWordTaskArg(u8 taskId, u8 dataElem)
 {
     if (dataElem <= 14)
-        return (u16)gTasks[taskId].data[dataElem] | (gTasks[taskId].data[dataElem + 1] << 16);
+        return (u32)(u16)gTasks[taskId].data[dataElem] | ((u32)(u16)gTasks[taskId].data[dataElem + 1] << 16);
     else
         return 0;
 }

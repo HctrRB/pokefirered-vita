@@ -189,7 +189,7 @@ static s8 FormOf(u8 battler)
 {
     u8 f = sMega.form[GetBattlerSide(battler)][gBattlerPartyIndexes[battler] % PARTY_SIZE];
 
-    return f ? f - 1 : -1;
+    return (f > 0 && f <= MEGA_FORM_COUNT) ? (s8)(f - 1) : -1;
 }
 
 bool8 Mega_IsEvolved(u8 battler)
@@ -1018,6 +1018,8 @@ static u8 AteType(u8 battlerAtk, u16 move)
     case ABILITY_PIXILATE:    type = gBattleMons[battlerAtk].type1; break;
     default:                  return NO_ATE_TYPE;
     }
+    if (move >= MOVES_COUNT)
+        return NO_ATE_TYPE;
     if (gBattleMoves[move].type != TYPE_NORMAL || gBattleMoves[move].power == 0 || move == MOVE_STRUGGLE
      || gBattleMoves[move].effect == EFFECT_HIDDEN_POWER || gBattleMoves[move].effect == EFFECT_WEATHER_BALL)
         return NO_ATE_TYPE;
@@ -1035,6 +1037,8 @@ u8 Mega_CategoryType(u8 battlerAtk, u16 move, u8 type)
  * more power. Not the ones whose effect is on the user or is the move. */
 static bool8 SheerForceMove(u16 move)
 {
+    if (move >= MOVES_COUNT)
+        return FALSE;
     u8 effect = gBattleMoves[move].effect;
 
     return gBattleMoves[move].power != 0 && gBattleMoves[move].secondaryEffectChance != 0
@@ -1056,6 +1060,8 @@ bool8 Mega_SheerForce(u8 battlerAtk, u16 move)
  * abilities, Sand Force, Technician, Strong Jaw, Sheer Force. */
 u16 Mega_ModifyPower(u8 battlerAtk, u16 move, u16 power)
 {
+    if (move >= MOVES_COUNT)
+        return power;
     u8 type = gBattleMoves[move].type;
 #ifdef CTR_DEBUG_MEGA
     u16 before = power;
@@ -1187,6 +1193,8 @@ bool8 Mega_Stalwart(u8 battlerAtk)
  * comes with the first, as one blow (single-target moves that hit once). */
 s32 Mega_ModifyDamage(u8 battlerAtk, u8 battlerDef, u16 move, s32 damage)
 {
+    if (move >= MOVES_COUNT)
+        return damage;
     u8 effect = gBattleMoves[move].effect;
 
     if (gBattleMons[battlerDef].ability == ABILITY_MULTISCALE && gBattleMons[battlerDef].hp == gBattleMons[battlerDef].maxHP)

@@ -264,6 +264,13 @@ bool UiMirror_Draw(void)
 
     const u8 *dlgStr = NULL;
     bool8 dlgWaiting = FALSE;
+    extern u8 gUiPrinterFont[WINDOWS_MAX];
+    if (field && gUiPrinterFont[0] == FONT_BRAILLE)
+    {
+        sHold = 0;
+        __atomic_store_n(&sCovers, false, __ATOMIC_RELEASE);
+        return false;
+    }
     const bool fieldMsg = field && (FieldMessage_GetForUi(&dlgStr, &dlgWaiting) || (tp0 != NULL && tp0->active));
 
     u8 yesCursor = 0;

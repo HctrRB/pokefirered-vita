@@ -286,8 +286,11 @@ static void PlateGba(u8 b, int32_t x, int32_t y, bool mine, bool compact, bool t
     if (Mega_IsEvolved(b))
         UiDraw_Sprite(UI_SPR_MEGA_KEY, cx + 4, y + 7, 1);
 
-    snprintf(buf, sizeof(buf), UI_TR("Lv%u"), (unsigned)gBattleMons[b].level);
-    UiW_GbaText(UI_FACE_PS2P, 16, x + w - 12 - UiText_Width(UI_FACE_PS2P, 16, buf), y + 10, buf, UI_RGBA(49, 49, 49, 255), UI_GBA_SHAD_LIGHT);
+    if (!ghost)
+    {
+        snprintf(buf, sizeof(buf), UI_TR("Lv%u"), (unsigned)gBattleMons[b].level);
+        UiW_GbaText(UI_FACE_PS2P, 16, x + w - 12 - UiText_Width(UI_FACE_PS2P, 16, buf), y + 10, buf, UI_RGBA(49, 49, 49, 255), UI_GBA_SHAD_LIGHT);
+    }
 
     const int32_t max = gBattleMons[b].maxHP ? gBattleMons[b].maxHP : 1;
     const int32_t hp = ShownHp(b);
@@ -369,10 +372,13 @@ static void Plate(u8 b, int32_t x, int32_t y, bool mine, bool compact, bool turn
     if (Mega_IsEvolved(b))
         UiDraw_Sprite(UI_SPR_MEGA_KEY, cx + 4, y + 7, 1);
 
-    snprintf(buf, sizeof(buf), "%u", (unsigned)gBattleMons[b].level);
-    const int32_t lvW = UiText_Width(UI_FACE_VT323, UI_BODY_PX, buf);
-    UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + w - 12 - lvW, y + 1, buf, UI_COL_INK);
-    UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + w - 14 - lvW - UiText_Width(UI_FACE_VT323, UI_BODY_PX, UI_TR("Lv")), y + 1, UI_TR("Lv"), TH->lvInk);
+    if (!ghost)
+    {
+        snprintf(buf, sizeof(buf), "%u", (unsigned)gBattleMons[b].level);
+        const int32_t lvW = UiText_Width(UI_FACE_VT323, UI_BODY_PX, buf);
+        UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + w - 12 - lvW, y + 1, buf, UI_COL_INK);
+        UiText_Draw(UI_FACE_VT323, UI_BODY_PX, x + w - 14 - lvW - UiText_Width(UI_FACE_VT323, UI_BODY_PX, UI_TR("Lv")), y + 1, UI_TR("Lv"), TH->lvInk);
+    }
 
     const int32_t max = gBattleMons[b].maxHP ? gBattleMons[b].maxHP : 1;
     const int32_t hp = ShownHp(b);

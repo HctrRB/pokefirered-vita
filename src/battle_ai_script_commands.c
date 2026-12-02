@@ -1632,10 +1632,13 @@ static void Cmd_if_has_move_with_effect(void)
         for (i = 0; i < 8; i++)
         {
             const u16 usedMove = AI_SanitizeMoveId(BATTLE_HISTORY->usedMoves[gBattlerTarget >> 1][i]);
-            if (gBattleMons[gBattlerAttacker].moves[i] != 0 && gBattleMoves[usedMove].effect == sAIScriptPtr[2])
+            if (usedMove != MOVE_NONE && gBattleMoves[usedMove].effect == sAIScriptPtr[2])
                 break;
         }
-        sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 3);
+        if (i != 8)
+            sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 3);
+        else
+            sAIScriptPtr += 7;
     }
 }
 
@@ -1665,7 +1668,10 @@ static void Cmd_if_doesnt_have_move_with_effect(void)
             if (usedMove != MOVE_NONE && gBattleMoves[usedMove].effect == sAIScriptPtr[2])
                 break;
         }
-        sAIScriptPtr += 7;
+        if (i != 8)
+            sAIScriptPtr += 7;
+        else
+            sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 3);
     }
 }
 

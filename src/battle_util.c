@@ -3103,11 +3103,29 @@ u8 GetMoveTarget(u16 move, u8 setTarget)
             targetBattler = gSideTimers[side].followmeTarget;
         else
         {
+            u8 b;
+            bool8 hasPresentFoe = FALSE;
+
             side = GetBattlerSide(gBattlerAttacker);
-            do
+            for (b = 0; b < gBattlersCount; b++)
             {
-                targetBattler = Random() % gBattlersCount;
-            } while (targetBattler == gBattlerAttacker || side == GetBattlerSide(targetBattler) || gAbsentBattlerFlags & gBitTable[targetBattler]);
+                if (b != gBattlerAttacker && side != GetBattlerSide(b) && !(gAbsentBattlerFlags & gBitTable[b]))
+                {
+                    hasPresentFoe = TRUE;
+                    break;
+                }
+            }
+            if (!hasPresentFoe || gBattlersCount == 0)
+            {
+                targetBattler = GetBattlerAtPosition((GetBattlerPosition(gBattlerAttacker) & BIT_SIDE) ^ BIT_SIDE);
+            }
+            else
+            {
+                do
+                {
+                    targetBattler = Random() % gBattlersCount;
+                } while (targetBattler == gBattlerAttacker || side == GetBattlerSide(targetBattler) || gAbsentBattlerFlags & gBitTable[targetBattler]);
+            }
             if (gBattleMoves[safeMove].type == TYPE_ELECTRIC && !Mega_Stalwart(gBattlerAttacker)
                 && AbilityBattleEffects(ABILITYEFFECT_COUNT_OTHER_SIDE, gBattlerAttacker, ABILITY_LIGHTNING_ROD, 0, 0)
                 && gBattleMons[targetBattler].ability != ABILITY_LIGHTNING_ROD)

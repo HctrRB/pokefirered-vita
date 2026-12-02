@@ -536,7 +536,10 @@ u8 GetMostSuitableMonToSwitchInto(void)
             gBattleMoveDamage = 0;
             if (move != MOVE_NONE && move < MOVES_COUNT && gBattleMoves[move].power != 1)
             {
+                u16 savedMove = gCurrentMove;
+                gCurrentMove = move;
                 AI_CalcDmg(gActiveBattler, opposingBattler);
+                gCurrentMove = savedMove;
                 TypeCalc(move, gActiveBattler, opposingBattler);
             }
             if (bestDmg < gBattleMoveDamage)
