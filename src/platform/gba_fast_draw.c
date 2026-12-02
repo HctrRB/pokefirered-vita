@@ -10,6 +10,7 @@
 #include <string.h>
 #include "platform/dma.h"
 #include "platform/framedraw.h"
+#include "platform/game_frame.h"
 #include "palette.h"
 
 #if defined(PLATFORM_VITA) && defined(VITA_PARALLEL_DRAW)
@@ -26,15 +27,19 @@
 
 // While drawing, the renderer only reads display registers DISPCNT..BLDY (0x00-0x55), so only
 // that range is captured per line. Palettes are captured only when they change mid-frame.
-#define CAPTURE_REGS_SIZE 0x60
+#define CAPTURE_REGS_SIZE PPU_CAPTURE_REGS_SIZE
 
 static uint8_t *const sLiveRegs = REG_BASE;
 static uint8_t *const sLivePltt = PLTT;
-static uint8_t *sLineRegs = REG_BASE;
-static uint8_t *sLinePltt = PLTT;
+static uint8_t *sLineRegs = NULL;
+static uint8_t *sLinePltt = NULL;
 #define REG_BASE sLineRegs
 #define PLTT sLinePltt
+#define VRAM_ gFastDrawVram
+#define OAM gFastDrawOam
 
+extern const uint8_t *gFastDrawVram;
+extern const uint8_t *gFastDrawOam;
 extern uint8_t gFastDrawRegCaps[DISPLAY_HEIGHT][CAPTURE_REGS_SIZE];
 extern uint8_t *gFastDrawPlttCaps[DISPLAY_HEIGHT];
 extern uint16_t gFastDrawExtPltt[16 * 16];
@@ -1235,7 +1240,7 @@ const u8 spriteSizes[][2] =
 static void DrawSpritesWinMask(struct scanlineData* scanline, uint16_t vcount)
 {
     int32_t i;
-    void *objtiles = VRAM_ + 0x10000;
+    const void *objtiles = VRAM_ + 0x10000;
 
     int16_t matrix[2][2] = {};
 
@@ -1440,7 +1445,7 @@ static inline uint16_t *ObjPalette(int32_t spriteIndex, uint32_t paletteNum)
 static void inline_hack DrawAffineSprite(int32_t SpriteIndex, struct scanlineData* scanline, uint16_t vcount, bool windowsEnabled, uint16_t* pixels, bool IsInsideWinIn)
 {
     struct OamData *oam = &((struct OamData *)OAM)[SpriteIndex];
-    void *objtiles = VRAM_ + 0x10000;
+    const void *objtiles = VRAM_ + 0x10000;
     uint32_t blendMode = (REG_BLDCNT >> 6) & 3;
     bool winShouldBlendPixel = true;
     uint32_t width;
@@ -1657,7 +1662,7 @@ static void inline_hack DrawAffineSprite(int32_t SpriteIndex, struct scanlineDat
 static void inline_hack DrawNonAffineSprite(int32_t SpriteIndex, struct scanlineData* scanline, uint16_t vcount, bool windowsEnabled, uint16_t* pixels, bool IsInsideWinIn)
 {
     struct OamData *oam = &((struct OamData *)OAM)[SpriteIndex];
-    void *objtiles = VRAM_ + 0x10000;
+    const void *objtiles = VRAM_ + 0x10000;
     uint32_t blendMode = (REG_BLDCNT >> 6) & 3;
     bool winShouldBlendPixel = true;
     uint32_t width;
@@ -2643,8 +2648,8 @@ void FAST_DRAW_LINES(uint16_t *pixels, int32_t first, int32_t step)
         DrawLine(pixels, i);
         CopyLineToTexture(pixels, i);
     }
-    sLineRegs = sLiveRegs;
-    sLinePltt = sLivePltt;
+    sLineRegs = NULL;
+    sLinePltt = NULL;
 }
 #endif
 
@@ -2691,6 +2696,8 @@ bool8 gFastDrawCentredOnly = FALSE;
 #endif
 
 #ifdef FAST_DRAW_PARALLEL
+const uint8_t *gFastDrawVram;
+const uint8_t *gFastDrawOam;
 uint8_t gFastDrawRegCaps[DISPLAY_HEIGHT][CAPTURE_REGS_SIZE];
 uint8_t *gFastDrawPlttCaps[DISPLAY_HEIGHT];
 uint16_t gFastDrawExtPltt[16 * 16];
@@ -2702,9 +2709,8 @@ uint16_t *gFastDrawTexture;
 int32_t gFastDrawTexturePitch;
 #ifdef PLATFORM_VITA
 static uint8_t sPlttStore[1][PLTT_SIZE];
-static uint8_t sCore1RegCaps[3][DISPLAY_HEIGHT][CAPTURE_REGS_SIZE];
-static uint8_t sCore1HasPerLine[3];
-static SDL_atomic_t sCore1RegIdx;
+static uint8_t sStageRegCaps[DISPLAY_HEIGHT][CAPTURE_REGS_SIZE];
+static uint8_t sStageHasPerLine;
 #else
 static uint8_t sPlttStore[DISPLAY_HEIGHT][PLTT_SIZE];
 #endif
@@ -2747,16 +2753,16 @@ static void PrepareFrameCaptures(void)
     int32_t i;
     const uint16_t dispcntMask = (uint16_t)~gFastDrawDispcntClear;
     const uint16_t bldcntMask = (uint16_t)~gFastDrawBldcntClear;
+    const GameFramePpu *const ppu = GameFrame_GetPpu();
 
-    memcpy(sPlttStore[0], sLivePltt, PLTT_SIZE);
+    memcpy(sPlttStore[0], ppu->pltt, PLTT_SIZE);
     sPlttStoreCount = 1;
 
-    const int32_t capIdx = SDL_AtomicGet(&sCore1RegIdx);
-    if (sCore1HasPerLine[capIdx])
+    if (ppu->hasPerLine)
     {
         for (i = 0; i < DISPLAY_HEIGHT; i++)
         {
-            memcpy(gFastDrawRegCaps[i], sCore1RegCaps[capIdx][i], CAPTURE_REGS_SIZE);
+            memcpy(gFastDrawRegCaps[i], ppu->regCaps[i], CAPTURE_REGS_SIZE);
             *(uint16_t *)&gFastDrawRegCaps[i][CAPTURE_DISPCNT_OFFSET] &= dispcntMask;
             *(uint16_t *)&gFastDrawRegCaps[i][CAPTURE_BLDCNT_OFFSET] &= bldcntMask;
             gFastDrawPlttCaps[i] = sPlttStore[0];
@@ -2764,7 +2770,7 @@ static void PrepareFrameCaptures(void)
     }
     else
     {
-        memcpy(gFastDrawRegCaps[0], sLiveRegs, CAPTURE_REGS_SIZE);
+        memcpy(gFastDrawRegCaps[0], ppu->regCaps[0], CAPTURE_REGS_SIZE);
         *(uint16_t *)&gFastDrawRegCaps[0][CAPTURE_DISPCNT_OFFSET] &= dispcntMask;
         *(uint16_t *)&gFastDrawRegCaps[0][CAPTURE_BLDCNT_OFFSET] &= bldcntMask;
         gFastDrawPlttCaps[0] = sPlttStore[0];
@@ -2951,14 +2957,11 @@ void GbaEngine_StepVCount(void)
 #endif
 }
 
-// Core 1 only: executes per-scanline HBlank DMAs and IRQs after RunVBlank() and publishes register snapshots.
+// Core 1 only: executes per-scanline HBlank DMAs and IRQs after RunVBlank() and stages register snapshots.
 void GbaEngine_StepHBlankScanlines(void)
 {
     const bool hasHblankDma = Dma_HasActiveHblank();
     const bool hasHblankIrq = (REG_IME & 1) && (REG_DISPSTAT & DISPSTAT_HBLANK_INTR) && (REG_IE & INTR_FLAG_HBLANK);
-#ifdef FAST_DRAW_PARALLEL
-    const int32_t next = (SDL_AtomicGet(&sCore1RegIdx) + 1) % 3;
-#endif
 
     if (hasHblankDma || hasHblankIrq)
     {
@@ -2966,7 +2969,7 @@ void GbaEngine_StepHBlankScanlines(void)
         {
 #ifdef FAST_DRAW_PARALLEL
             *(vu16 *)(sLiveRegs + REG_OFFSET_VCOUNT) = (uint16_t)line;
-            memcpy(sCore1RegCaps[next][line], sLiveRegs, CAPTURE_REGS_SIZE);
+            memcpy(sStageRegCaps[line], sLiveRegs, CAPTURE_REGS_SIZE);
 #else
             REG_VCOUNT = (uint16_t)line;
 #endif
@@ -2979,7 +2982,7 @@ void GbaEngine_StepHBlankScanlines(void)
         }
 #ifdef FAST_DRAW_PARALLEL
         *(vu16 *)(sLiveRegs + REG_OFFSET_VCOUNT) = 160;
-        sCore1HasPerLine[next] = 1;
+        sStageHasPerLine = 1;
 #else
         REG_VCOUNT = 160;
 #endif
@@ -2988,22 +2991,31 @@ void GbaEngine_StepHBlankScanlines(void)
     {
 #ifdef FAST_DRAW_PARALLEL
         *(vu16 *)(sLiveRegs + REG_OFFSET_VCOUNT) = 160;
-        sCore1HasPerLine[next] = 0;
+        memcpy(sStageRegCaps[0], sLiveRegs, CAPTURE_REGS_SIZE);
+        sStageHasPerLine = 0;
 #else
         REG_VCOUNT = 160;
 #endif
     }
-#ifdef FAST_DRAW_PARALLEL
-    SDL_AtomicSet(&sCore1RegIdx, next);
-#endif
 }
+
+#ifdef FAST_DRAW_PARALLEL
+// Core 1 only: copies staged scanline registers into the GameFramePpu slot before publishing.
+void FastDraw_CopyStageRegs(uint8_t dst[DISPLAY_HEIGHT][CAPTURE_REGS_SIZE], uint8_t *dstHasPerLine)
+{
+    *dstHasPerLine = sStageHasPerLine;
+    if (sStageHasPerLine != 0)
+        memcpy(dst, sStageRegCaps, sizeof(sStageRegCaps));
+    else
+        memcpy(dst[0], sStageRegCaps[0], CAPTURE_REGS_SIZE);
+}
+#endif
 
 void FastDraw_OnReset(void)
 {
 #ifdef FAST_DRAW_PARALLEL
-    const int32_t next = (SDL_AtomicGet(&sCore1RegIdx) + 1) % 3;
-    sCore1HasPerLine[next] = 0;
-    SDL_AtomicSet(&sCore1RegIdx, next);
+    sStageHasPerLine = 0;
+    memcpy(sStageRegCaps[0], sLiveRegs, CAPTURE_REGS_SIZE);
 #endif
 }
 
@@ -3019,20 +3031,24 @@ u16 FastDraw_GetLineBldAlpha(void)
 void DrawFrame(uint16_t *pixels)
 {
     int32_t i;
-    extern u32 gScreenOam[4];
 
-    // Latch ext palettes & screen-OAM mask once per frame before workers start.
-    uint16_t extInUse = gPlttExtInUse;
+#ifdef FAST_DRAW_PARALLEL
+    const GameFramePpu *const ppu = GameFrame_GetPpu();
+
+    gFastDrawVram = ppu->vram;
+    gFastDrawOam = ppu->oam;
+
+    // Latch ext palettes & screen-OAM mask from the pinned snapshot before workers start.
+    const uint16_t extInUse = ppu->extInUse;
     gFastDrawExtInUse = extInUse;
     if (extInUse != 0)
     {
-        memcpy(gFastDrawExtPltt, gPlttExt, sizeof(gFastDrawExtPltt));
-        memcpy(gFastDrawOamExt, gOamExt, sizeof(gFastDrawOamExt));
+        memcpy(gFastDrawExtPltt, ppu->extPltt, sizeof(gFastDrawExtPltt));
+        memcpy(gFastDrawOamExt, ppu->oamExt, sizeof(gFastDrawOamExt));
     }
     if (gFastDrawScreenObjOnly)
-        memcpy(gFastDrawScreenOam, gScreenOam, sizeof(gFastDrawScreenOam));
+        memcpy(gFastDrawScreenOam, ppu->screenOam, sizeof(gFastDrawScreenOam));
 
-#ifdef FAST_DRAW_PARALLEL
     Widescreen_PrepareDraw(); // before the workers start: they read gFastDrawWide
 #ifdef PLATFORM_VITA
     if (StartWorkers())
@@ -3084,6 +3100,19 @@ void DrawFrame(uint16_t *pixels)
         return;
     }
 #endif // PLATFORM_VITA
+#else
+    extern u32 gScreenOam[4];
+
+    // Latch ext palettes & screen-OAM mask once per frame before workers start.
+    uint16_t extInUse = gPlttExtInUse;
+    gFastDrawExtInUse = extInUse;
+    if (extInUse != 0)
+    {
+        memcpy(gFastDrawExtPltt, gPlttExt, sizeof(gFastDrawExtPltt));
+        memcpy(gFastDrawOamExt, gOamExt, sizeof(gFastDrawOamExt));
+    }
+    if (gFastDrawScreenObjOnly)
+        memcpy(gFastDrawScreenOam, gScreenOam, sizeof(gFastDrawScreenOam));
 #endif // FAST_DRAW_PARALLEL
 
     BuildSpriteLists();
@@ -3103,8 +3132,8 @@ void DrawFrame(uint16_t *pixels)
 #endif
         DrawLine(pixels, i);
 #ifdef FAST_DRAW_PARALLEL
-        sLineRegs = sLiveRegs;
-        sLinePltt = sLivePltt;
+        sLineRegs = NULL;
+        sLinePltt = NULL;
         CopyLineToTexture(pixels, i);
 #endif
         EndLine();

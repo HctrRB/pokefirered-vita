@@ -490,8 +490,10 @@ void VoxelEntities_GetPlayerCameraTarget(float *worldX, float *worldZ)
 
 static u32 GatherSource(const struct Sprite *sprite, int32_t w, int32_t h, bool color256, u8 *dest)
 {
-    const u8 *const vram = VRAM_ + 0x10000;
-    const bool mapping1d = (REG_DISPCNT & DISPCNT_OBJ_1D_MAP) != 0;
+    const GameFramePpu *const ppu = GameFrame_GetPpu();
+    const u8 *const vram = ppu->vram + 0x10000;
+    const u16 dispcnt = *(const u16 *)&ppu->regCaps[0][REG_OFFSET_DISPCNT];
+    const bool mapping1d = (dispcnt & DISPCNT_OBJ_1D_MAP) != 0;
     const uint32_t bytesPerTile = color256 ? 64u : 32u;
     u32 written = 0u;
 

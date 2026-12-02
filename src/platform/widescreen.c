@@ -10,7 +10,6 @@
 #include "platform/framedraw.h"
 #include "platform/game_frame.h"
 #include "platform/vita/vita_stage.h"
-#include "scanline_effect.h"
 
 extern u16 *gBGTilemapBuffers1;
 extern u16 *gBGTilemapBuffers2;
@@ -58,7 +57,22 @@ void Widescreen_SetBattleFrame(bool8 introSlide)
     __atomic_store_n(&sBattleCallback, gMain.callback2, __ATOMIC_RELEASE);
 }
 
-static u16 MostCommonMapEntry(const u16 *const map, const u16 control, const u16 hoffs, const u16 voffs)
+static inline u16 PpuReg16(const GameFramePpu *const ppu, const u32 offset)
+{
+    return *(const u16 *)&ppu->regCaps[0][offset];
+}
+
+static inline const u16 *PpuBgMap(const GameFramePpu *const ppu, const u32 screenBlock)
+{
+    return (const u16 *)&ppu->vram[screenBlock * BG_SCREEN_SIZE];
+}
+
+static inline const u8 *PpuBgChar(const GameFramePpu *const ppu, const u32 charBlock)
+{
+    return &ppu->vram[charBlock * BG_CHAR_SIZE];
+}
+
+static u16 MostCommonMapEntry(const u16 *const map, const uintptr_t bgVramEnd, const u16 control, const u16 hoffs, const u16 voffs)
 {
     static u16 sKeys[1024];
     static u16 sCounts[1024];
@@ -81,7 +95,7 @@ static u16 MostCommonMapEntry(const u16 *const map, const u16 control, const u16
                 idx += 0x400u;
             if (ty & 32u)
                 idx += (screenSize & 1u) ? 0x800u : 0x400u;
-            const u16 entry = (((uintptr_t)&map[idx] + sizeof(u16)) <= (uintptr_t)BG_VRAM + 0x10000u) ? map[idx] : 0u;
+            const u16 entry = (((uintptr_t)&map[idx] + sizeof(u16)) <= bgVramEnd) ? map[idx] : 0u;
             u32 slot = (entry * 2654435761u) >> 22;
 
             while (sCounts[slot] != 0 && sKeys[slot] != entry)
@@ -97,13 +111,13 @@ static u16 MostCommonMapEntry(const u16 *const map, const u16 control, const u16
     return best;
 }
 
-static u16 *BuildFillMap(const int32_t bg)
+static u16 *BuildFillMap(const GameFramePpu *const ppu, const int32_t bg)
 {
-    const u16 control = *(vu16 *)(REG_ADDR_BG0CNT + bg * 2);
-    const u16 *const live = (const u16 *)BG_SCREEN_ADDR((control >> 8) & 0x1F);
-    const u16 entry = MostCommonMapEntry(live, control,
-                                         *(vu16 *)(REG_ADDR_BG0HOFS + bg * 4),
-                                         *(vu16 *)(REG_ADDR_BG0VOFS + bg * 4));
+    const u16 control = PpuReg16(ppu, REG_OFFSET_BG0CNT + (u32)bg * 2u);
+    const u16 *const live = PpuBgMap(ppu, (control >> 8) & 0x1Fu);
+    const u16 entry = MostCommonMapEntry(live, (uintptr_t)ppu->vram + BG_VRAM_SIZE, control,
+                                         PpuReg16(ppu, REG_OFFSET_BG0HOFS + (u32)bg * 4u),
+                                         PpuReg16(ppu, REG_OFFSET_BG0VOFS + (u32)bg * 4u));
     int32_t i;
 
     for (i = 0; i < 32 * 32; i++)
@@ -111,17 +125,18 @@ static u16 *BuildFillMap(const int32_t bg)
     return sFillMaps[bg];
 }
 
-static int32_t GetBackTextBg(void)
+static int32_t GetBackTextBg(const GameFramePpu *const ppu)
 {
-    const int32_t mode = REG_DISPCNT & 7;
+    const u16 dispcnt = PpuReg16(ppu, REG_OFFSET_DISPCNT);
+    const int32_t mode = dispcnt & 7;
     const int32_t numTextBgs = (mode == 0) ? 4 : (mode == 1 ? 2 : 0);
     int32_t bg, back = -1, backPriority = -1;
 
     for (bg = 0; bg < numTextBgs; bg++)
     {
-        const int32_t priority = *(vu16 *)(REG_ADDR_BG0CNT + bg * 2) & 3;
+        const int32_t priority = PpuReg16(ppu, REG_OFFSET_BG0CNT + (u32)bg * 2u) & 3;
 
-        if (!(REG_DISPCNT & (DISPCNT_BG0_ON << bg)))
+        if (!(dispcnt & (DISPCNT_BG0_ON << bg)))
             continue;
         if (priority >= backPriority)
         {
@@ -197,14 +212,14 @@ static u32 sStageMeasuredFrame[4];
 static bool8 sStagePanorama[4];
 static bool8 sStageFade;
 
-static bool8 TileHasPixels(const uintptr_t chars, const u16 entry, const bool8 color256)
+static bool8 TileHasPixels(const GameFramePpu *const ppu, const uintptr_t chars, const u16 entry, const bool8 color256)
 {
     const uintptr_t tileBytes = color256 ? 64u : 32u;
     const uintptr_t address = chars + (entry & 0x3FFu) * tileBytes;
     const u32 *const words = (const u32 *)address;
     u32 i;
 
-    if (address + tileBytes > (uintptr_t)BG_VRAM + 0x10000u)
+    if (address + tileBytes > (uintptr_t)ppu->vram + BG_VRAM_SIZE)
         return FALSE;
     for (i = 0; i < tileBytes / 4; i++)
     {
@@ -214,10 +229,10 @@ static bool8 TileHasPixels(const uintptr_t chars, const u16 entry, const bool8 c
     return FALSE;
 }
 
-static bool8 StageLayerIsPanorama(const int32_t bg, const u16 control)
+static bool8 StageLayerIsPanorama(const GameFramePpu *const ppu, const int32_t bg, const u16 control)
 {
-    const uintptr_t chars = (uintptr_t)BG_CHAR_ADDR((control >> 2) & 3);
-    const u16 *const map = (const u16 *)BG_SCREEN_ADDR((control >> 8) & 0x1F);
+    const uintptr_t chars = (uintptr_t)PpuBgChar(ppu, (control >> 2) & 3u);
+    const u16 *const map = PpuBgMap(ppu, (control >> 8) & 0x1Fu);
     const bool8 color256 = (control & BGCNT_256COLOR) != 0;
     const u32 rowMask = ((control >> 14) & 2) ? 63 : 31;
     u32 inside = 0;
@@ -235,32 +250,32 @@ static bool8 StageLayerIsPanorama(const int32_t bg, const u16 control)
         {
             const u32 column = (x + sStageScrollX[bg] / 8) & 31;
 
-            if (TileHasPixels(chars, rowBase[column], color256))
+            if (TileHasPixels(ppu, chars, rowBase[column], color256))
                 (x < STAGE_HIDDEN_FIRST_COLUMN) ? inside++ : beyond++;
         }
     }
     return beyond != 0 && beyond * 4 >= inside * 3;
 }
 
-static bool8 HofsIsLineDriven(const int32_t bg)
+static bool8 HofsIsLineDriven(const GameFramePpu *const ppu, const int32_t bg)
 {
-    const uintptr_t hofs = (uintptr_t)(REG_ADDR_BG0HOFS + bg * 4);
-
-    return gScanlineEffect.state != 0 && (uintptr_t)gScanlineEffect.dmaDest == hofs;
+    return (ppu->hofsLineDrivenMask & (1u << bg)) != 0u;
 }
 
-static void TrackStageScroll(const int32_t bg)
+static void TrackStageScroll(const GameFramePpu *const ppu, const int32_t bg)
 {
-    const u16 display = REG_DISPCNT;
-    const u32 key = *(vu16 *)(REG_ADDR_BG0CNT + bg * 2) | ((u32)(display & 7) << 16)
-                  | ((u32)((display >> (8 + bg)) & 1) << 20);
-    const bool8 lineDriven = HofsIsLineDriven(bg);
-    const u16 scroll = lineDriven ? 0 : (*(vu16 *)(REG_ADDR_BG0HOFS + bg * 4) & STAGE_SCROLL_MASK);
+    const u16 display = PpuReg16(ppu, REG_OFFSET_DISPCNT);
+    const u16 control = PpuReg16(ppu, REG_OFFSET_BG0CNT + (u32)bg * 2u);
+    const u16 hofs = PpuReg16(ppu, REG_OFFSET_BG0HOFS + (u32)bg * 4u);
+    const u16 vofs = PpuReg16(ppu, REG_OFFSET_BG0VOFS + (u32)bg * 4u);
+    const u32 key = control | ((u32)(display & 7) << 16) | ((u32)((display >> (8 + bg)) & 1) << 20);
+    const bool8 lineDriven = HofsIsLineDriven(ppu, bg);
+    const u16 scroll = lineDriven ? 0 : (hofs & STAGE_SCROLL_MASK);
     int32_t low = 0, high = 0;
     u32 i;
 
-    sStageScrollX[bg] = *(vu16 *)(REG_ADDR_BG0HOFS + bg * 4);
-    sStageScrollY[bg] = *(vu16 *)(REG_ADDR_BG0VOFS + bg * 4);
+    sStageScrollX[bg] = hofs;
+    sStageScrollY[bg] = vofs;
     if (key != sStageLayerKey[bg])
     {
         sStageLayerKey[bg] = key;
@@ -290,9 +305,9 @@ static void TrackStageScroll(const int32_t bg)
     }
 }
 
-static u8 StageLayerSpan(const int32_t bg, const bool8 sceneScrolls)
+static u8 StageLayerSpan(const GameFramePpu *const ppu, const int32_t bg, const bool8 sceneScrolls)
 {
-    const u16 control = *(vu16 *)(REG_ADDR_BG0CNT + bg * 2);
+    const u16 control = PpuReg16(ppu, REG_OFFSET_BG0CNT + (u32)bg * 2u);
 
     if (sStageScrolls[bg])
         return WIDE_BG_WIDE;
@@ -300,15 +315,15 @@ static u8 StageLayerSpan(const int32_t bg, const bool8 sceneScrolls)
         return WIDE_BG_EDGE_TILE;
     if (sStageMeasuredFrame[bg] == 0 || sStageFrame - sStageMeasuredFrame[bg] >= STAGE_MEASURE_INTERVAL)
     {
-        sStagePanorama[bg] = StageLayerIsPanorama(bg, control);
+        sStagePanorama[bg] = StageLayerIsPanorama(ppu, bg, control);
         sStageMeasuredFrame[bg] = sStageFrame;
     }
     return sStagePanorama[bg] ? WIDE_BG_WIDE : WIDE_BG_EDGE_TILE;
 }
 
-static void PrepareStageFrame(void)
+static void PrepareStageFrame(const GameFramePpu *const ppu)
 {
-    const u16 display = REG_DISPCNT;
+    const u16 display = PpuReg16(ppu, REG_OFFSET_DISPCNT);
     const int32_t mode = display & 7;
     const int32_t textBgs = (mode == 0) ? 4 : (mode == 1 ? 2 : 0);
     bool8 sceneScrolls = FALSE;
@@ -319,7 +334,7 @@ static void PrepareStageFrame(void)
     sStageFrame++;
     for (bg = 0; bg < textBgs; bg++)
     {
-        TrackStageScroll(bg);
+        TrackStageScroll(ppu, bg);
         if ((display & (DISPCNT_BG0_ON << bg)) && sStageScrolls[bg])
             sceneScrolls = TRUE;
     }
@@ -327,7 +342,7 @@ static void PrepareStageFrame(void)
     {
         if (!(display & (DISPCNT_BG0_ON << bg)))
             continue;
-        gFastDrawWide.bgSpan[bg] = StageLayerSpan(bg, sceneScrolls);
+        gFastDrawWide.bgSpan[bg] = StageLayerSpan(ppu, bg, sceneScrolls);
         if (gFastDrawWide.bgSpan[bg] == WIDE_BG_WIDE)
             anyWide = TRUE;
         else
@@ -371,6 +386,7 @@ void Widescreen_PrepareDraw(void)
     }
 
     const GameFrame *const gf = GameFrame_Get();
+    const GameFramePpu *const ppu = GameFrame_GetPpu();
     const void *const callback2 = (gf != NULL) ? gf->field.callback2 : NULL;
     const MainCallback fieldCb = __atomic_load_n(&sFieldCallback, __ATOMIC_ACQUIRE);
     const MainCallback battleCb = __atomic_load_n(&sBattleCallback, __ATOMIC_ACQUIRE);
@@ -400,38 +416,41 @@ void Widescreen_PrepareDraw(void)
     }
     else if (gFastDrawWide.output && battleFrame)
     {
+        const u16 bg0cnt = PpuReg16(ppu, REG_OFFSET_BG0CNT);
+        const u16 bg1cnt = PpuReg16(ppu, REG_OFFSET_BG1CNT);
+
         gFastDrawWide.bgSpan[3] = WIDE_BG_WIDE;
-        gFastDrawWide.bgSpan[1] = ((REG_BG1CNT >> 14) & 1) ? WIDE_BG_WIDE : WIDE_BG_CENTRED;
+        gFastDrawWide.bgSpan[1] = ((bg1cnt >> 14) & 1) ? WIDE_BG_WIDE : WIDE_BG_CENTRED;
         gFastDrawWide.bgSpan[2] = WIDE_BG_WIDE;
         gFastDrawWide.extendObj = TRUE;
 
         // Stretch battle BG0 text box / menus when its 32x64 map is active.
-        if (((REG_BG0CNT >> 14) & 3) == 2)
+        if (((bg0cnt >> 14) & 3) == 2)
         {
             if (!sTextboxBaseLoaded)
             {
                 LZDecompressWram(gBattleInterface_Textbox_Tilemap, sTextboxBase);
                 sTextboxBaseLoaded = TRUE;
             }
-            BuildBattleTextboxMap((const u16 *)BG_SCREEN_ADDR((REG_BG0CNT >> 8) & 0x1F));
+            BuildBattleTextboxMap(PpuBgMap(ppu, (bg0cnt >> 8) & 0x1Fu));
             gFastDrawWide.bgMaps[0] = sTextboxWide;
-            gFastDrawWide.bgMapBase[0] = (u8)((REG_BG0CNT >> 8) & 0x1F);
+            gFastDrawWide.bgMapBase[0] = (u8)((bg0cnt >> 8) & 0x1Fu);
             gFastDrawWide.bgMapSize[0] = 3; // 64x64
             gFastDrawWide.bgSpan[0] = WIDE_BG_WIDE;
         }
     }
     else if (gFastDrawWide.output && VitaStage_IsStageActive())
     {
-        PrepareStageFrame();
+        PrepareStageFrame(ppu);
     }
     else if (gFastDrawWide.output)
     {
-        const int32_t back = GetBackTextBg();
+        const int32_t back = GetBackTextBg(ppu);
 
         if (back >= 0)
         {
             gFastDrawWide.bgSpan[back] = WIDE_BG_FILL;
-            gFastDrawWide.bgFillMaps[back] = BuildFillMap(back);
+            gFastDrawWide.bgFillMaps[back] = BuildFillMap(ppu, back);
         }
     }
     gFastDrawWide.extend = gFastDrawWide.extendObj;

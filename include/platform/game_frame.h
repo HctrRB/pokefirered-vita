@@ -20,6 +20,7 @@
 
 #define GAME_FRAME_BATTLERS 4
 #define GAME_FRAME_SLOTS    4
+#define PPU_CAPTURE_REGS_SIZE 0x60
 
 // The field: which map, and whether the field is what the screen shows.
 typedef struct
@@ -112,6 +113,21 @@ typedef struct
 #endif
 } __attribute__((aligned(32))) GameFrame;
 
+// Emulated GBA PPU state captured on Core 1 at VBlank in lockstep with GameFrame.
+typedef struct
+{
+    u8 vram[VRAM_SIZE];
+    u8 oam[OAM_SIZE];
+    u8 pltt[PLTT_SIZE];
+    u16 extPltt[PLTT_EXT_COUNT * 16];
+    u8 oamExt[128];
+    u32 screenOam[4];
+    u16 extInUse;
+    u8 hofsLineDrivenMask;
+    u8 hasPerLine;
+    u8 regCaps[DISPLAY_HEIGHT][PPU_CAPTURE_REGS_SIZE];
+} __attribute__((aligned(32))) GameFramePpu;
+
 // Set by Core 1 at map load start (overworld.c) and released once the new map's frame publishes.
 extern volatile uint32_t sMapMutationLock;
 
@@ -135,12 +151,19 @@ bool8 GameFrame_IsMapLocked(void);
 u32 GameFrame_CurrentMapEpoch(void);
 
 extern GameFrame gGameFrameSlots[GAME_FRAME_SLOTS];
+extern GameFramePpu gGameFramePpuSlots[GAME_FRAME_SLOTS];
 extern const GameFrame *gGameFrameCore0;
 
 // Inline accessor for Core 0 only (tools/core_boundary fails if Core 1 reads gGameFrameCore0).
 static inline const GameFrame *GameFrame_Get(void)
 {
     return gGameFrameCore0;
+}
+
+// Inline accessor for Core 0 only: returns the PPU snapshot paired with the pinned GameFrame.
+static inline const GameFramePpu *GameFrame_GetPpu(void)
+{
+    return &gGameFramePpuSlots[(size_t)(gGameFrameCore0 - gGameFrameSlots)];
 }
 
 #endif // GUARD_PLATFORM_GAME_FRAME_H

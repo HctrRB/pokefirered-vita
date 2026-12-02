@@ -13,6 +13,7 @@
 #include "help_system.h"
 #include "main.h"
 #include "palette.h"
+#include "platform/framedraw.h"
 #include "platform/game_frame.h"
 #include "platform/ui.h"
 #include "platform/vita_extras.h"
@@ -20,6 +21,8 @@
 #include "port_platform.h"
 #include "quest_log.h"
 #include "save_failed_screen.h"
+#include "scanline_effect.h"
+#include "sprite.h"
 #include "text.h"
 #include "window.h"
 
@@ -56,6 +59,7 @@ extern bool8 Trade_IsAnimActiveForUi(void);
 #define CACHE_LINE 32
 
 GameFrame gGameFrameSlots[GAME_FRAME_SLOTS] __attribute__((aligned(CACHE_LINE)));
+GameFramePpu gGameFramePpuSlots[GAME_FRAME_SLOTS] __attribute__((aligned(CACHE_LINE)));
 const GameFrame *gGameFrameCore0 = &gGameFrameSlots[0];
 volatile uint32_t sMapMutationLock __attribute__((aligned(CACHE_LINE)));
 static int32_t sLatest __attribute__((aligned(CACHE_LINE)));
@@ -74,6 +78,7 @@ void GameFrame_BeginMapMutation(void)
 void GameFrame_OnReset(void)
 {
     memset(gGameFrameSlots, 0, sizeof(gGameFrameSlots));
+    memset(gGameFramePpuSlots, 0, sizeof(gGameFramePpuSlots));
     __atomic_store_n(&sLatest, 0, __ATOMIC_SEQ_CST);
     __atomic_store_n(&sMapMutationLock, 0u, __ATOMIC_SEQ_CST);
     __atomic_fetch_add(&sMapEpoch, 1u, __ATOMIC_SEQ_CST);
@@ -202,6 +207,36 @@ static void CaptureBattle(GameFrameBattle *const b)
 }
 #endif
 
+static void CapturePpu(GameFramePpu *const p)
+{
+    const uintptr_t hofsBase = (gScanlineEffect.state != 0) ? (uintptr_t)gScanlineEffect.dmaDest : 0u;
+    int32_t bg;
+
+    memcpy(p->vram, VRAM_, sizeof(p->vram));
+    memcpy(p->oam, OAM, sizeof(p->oam));
+    memcpy(p->pltt, PLTT, sizeof(p->pltt));
+    p->extInUse = gPlttExtInUse;
+    if (p->extInUse != 0)
+    {
+        memcpy(p->extPltt, gPlttExt, sizeof(p->extPltt));
+        memcpy(p->oamExt, gOamExt, sizeof(p->oamExt));
+    }
+    memcpy(p->screenOam, gScreenOam, sizeof(p->screenOam));
+
+    p->hofsLineDrivenMask = 0u;
+    for (bg = 0; bg < 4; bg++)
+    {
+        if (hofsBase == (uintptr_t)(REG_ADDR_BG0HOFS + bg * 4))
+            p->hofsLineDrivenMask |= (u8)(1u << bg);
+    }
+#ifdef VITA_PARALLEL_DRAW
+    FastDraw_CopyStageRegs(p->regCaps, &p->hasPerLine);
+#else
+    memcpy(p->regCaps[0], REG_BASE, PPU_CAPTURE_REGS_SIZE);
+    p->hasPerLine = 0;
+#endif
+}
+
 void GameFrame_CaptureAndPublish(void)
 {
     const int32_t latest = __atomic_load_n(&sLatest, __ATOMIC_RELAXED);
@@ -212,6 +247,7 @@ void GameFrame_CaptureAndPublish(void)
         slot = (slot + 1) % GAME_FRAME_SLOTS;
 
     GameFrame *const frame = &gGameFrameSlots[slot];
+    GameFramePpu *const ppu = &gGameFramePpuSlots[slot];
     const GameFrame *const previous = &gGameFrameSlots[latest];
     const u32 seq = previous->sequence + 1u;
 #ifdef VOXEL_SUPPORTED
@@ -241,6 +277,7 @@ void GameFrame_CaptureAndPublish(void)
     CaptureOverlay(&frame->overlay, &frame->field, voxel);
     CaptureBattle(&frame->battle);
 #endif
+    CapturePpu(ppu);
 
     __atomic_store_n(&sLatest, slot, __ATOMIC_SEQ_CST);
     // Hold Core 0 off the map layout until a frame of the new map is published.

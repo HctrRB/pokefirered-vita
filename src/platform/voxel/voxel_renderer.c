@@ -4794,8 +4794,9 @@ bool VoxelRenderer_Init(void)
 // as hidden while it is still on screen waiting for A).
 static bool Bg0ShowsTiles(void)
 {
-    const u16 control = REG_BG0CNT;
-    const u16 *const map = (const u16 *)BG_SCREEN_ADDR((control >> 8) & 0x1F);
+    const GameFramePpu *const ppu = GameFrame_GetPpu();
+    const u16 control = *(const u16 *)&ppu->regCaps[0][REG_OFFSET_BG0CNT];
+    const u16 *const map = (const u16 *)&ppu->vram[((control >> 8) & 0x1Fu) * BG_SCREEN_SIZE];
 
     for (int32_t y = 0; y < UI_BG0_VISIBLE_ROWS; y++)
     {
@@ -4827,7 +4828,8 @@ static inline bool VoxelRenderer_HasActiveUi(bool inBattle3D)
     if (overlay->fieldMoveShowMon || overlay->flyAnim)
         return true;
 
-    if ((REG_DISPCNT & 0x0100) == 0)
+    const u16 dispcnt = *(const u16 *)&GameFrame_GetPpu()->regCaps[0][REG_OFFSET_DISPCNT];
+    if ((dispcnt & 0x0100) == 0)
         return false;
 
     // New UI: the visible field windows are drawn by its mirrors, the GBA frame is not needed
@@ -5458,7 +5460,7 @@ static uint32_t AnimateActiveAtlas(const VoxelMapInstance *const inst0, const ui
         uint32_t changedRows = 0;
         VitaPerf_SubBegin(VITA_PERF_T_ATLAS_COMPOSE);
         const uint32_t changed = VoxelAtlas_RefreshAnimatedPageRows(inst0, &slot->map, page,
-                                                                    slot->linear[page], (const uint8_t *)BG_VRAM,
+                                                                    slot->linear[page], GameFrame_GetPpu()->vram,
                                                                     (const uint8_t *)dirtyWords, &changedRows);
         VitaPerf_SubEnd(VITA_PERF_T_ATLAS_COMPOSE);
         if (changed > 0 && changedRows != 0)
@@ -5517,7 +5519,7 @@ static uint32_t SyncVisiblePrimarySlots(const void *const primary)
             uint32_t changedRows = 0;
             VitaPerf_SubBegin(VITA_PERF_T_ATLAS_COMPOSE);
             VoxelAtlas_RefreshAnimatedPrimaryRows(other->primaryTileset, other->secondaryTileset, &other->map,
-                                                  page, other->linear[page], (const uint8_t *)BG_VRAM,
+                                                  page, other->linear[page], GameFrame_GetPpu()->vram,
                                                   primaryMask, &changedRows);
             VitaPerf_SubEnd(VITA_PERF_T_ATLAS_COMPOSE);
             if (changedRows != 0)
@@ -9145,8 +9147,9 @@ static void Pass_Overlay2D(const VoxelFrame *const f)
     const bool inFlyAnim = overlay->flyAnim;
     // Battle transition on the field: drawn 16:9, stretched as the field-move banners
     const bool inTransition = !inBattle3D && overlay->battleTransition;
+    const u16 dispcnt = *(const u16 *)&GameFrame_GetPpu()->regCaps[0][REG_OFFSET_DISPCNT];
 
-    if (inBattle3D || (REG_DISPCNT & 0x0100) || inFieldMove || inFlyAnim || inTransition)
+    if (inBattle3D || (dispcnt & 0x0100) || inFieldMove || inFlyAnim || inTransition)
     {
         // In 3D battles, draw crisp foreground HD-2D weather/ambient particles over the blurred backdrop (1 draw call)
         if (inBattle3D && fadeAmount < 0.99f && f->hd2dPreset != HD2D_PRESET_OFF && sWeatherAtlasTex != 0)

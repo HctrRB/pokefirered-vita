@@ -38,6 +38,7 @@ void GbaEngine_StepHBlankScanlines(void);
 void FastDraw_OnReset(void);
 u16 FastDraw_GetLineBldAlpha(void);
 #if defined(VITA_PARALLEL_DRAW)
+void FastDraw_CopyStageRegs(uint8_t dst[DISPLAY_HEIGHT][0x60], uint8_t *dstHasPerLine);
 void DrawFrameToTexture(uint16_t *pixels, void *texture, int32_t pitch);
 #endif
 #endif

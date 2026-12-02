@@ -787,7 +787,7 @@ bool VoxelWorld_UnderGroundMask(int32_t worldX, int32_t worldY, uint16_t rows[16
     } sCache[UNDER_GROUND_CACHE];
     const VoxelMapInstance *inst = NULL;
     u16 block = GetRawBlock(worldX, worldY, &inst);
-    const uint8_t *tiles = CtrVideo_GetBgVram();
+    const uint8_t *tiles = GameFrame_GetPpu()->vram;
     const uint16_t *entries;
     uint32_t metatileId, localIdx, slot;
 
