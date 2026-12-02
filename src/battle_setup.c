@@ -33,6 +33,9 @@
 #include "constants/songs.h"
 #include "constants/pokemon.h"
 #include "constants/trainers.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita_nuzlocke.h"
+#endif
 
 enum {
     TRANSITION_TYPE_NORMAL,
@@ -421,6 +424,9 @@ static void StartPokedudeBattle(void)
 
 static void CB2_EndWildBattle(void)
 {
+#ifdef PLATFORM_VITA
+    VitaNuzlocke_OnWildBattleEnd();
+#endif
     CpuFill16(0, (void *)BG_PLTT, BG_PLTT_SIZE);
     ResetOamRange(0, 128);
     if (IsPlayerDefeated(gBattleOutcome) == TRUE)
@@ -436,6 +442,9 @@ static void CB2_EndWildBattle(void)
 
 static void CB2_EndScriptedWildBattle(void)
 {
+#ifdef PLATFORM_VITA
+    VitaNuzlocke_OnWildBattleEnd();
+#endif
     CpuFill16(0, (void *)BG_PLTT, BG_PLTT_SIZE);
     ResetOamRange(0, 128);
     if (IsPlayerDefeated(gBattleOutcome) == TRUE)
@@ -446,6 +455,9 @@ static void CB2_EndScriptedWildBattle(void)
 
 static void CB2_EndMarowakBattle(void)
 {
+#ifdef PLATFORM_VITA
+    VitaNuzlocke_OnWildBattleEnd();
+#endif
     CpuFill16(0, (void *)BG_PLTT, BG_PLTT_SIZE);
     ResetOamRange(0, 128);
     if (IsPlayerDefeated(gBattleOutcome))

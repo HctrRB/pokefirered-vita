@@ -7,6 +7,7 @@
 #include "ui_internal.h"
 #include "ui_game.h"
 #include "platform/vita_extras.h"
+#include "platform/vita_nuzlocke.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wignored-qualifiers"
@@ -228,7 +229,9 @@ static UiUseResult UseSacredAsh(const uint16_t itemId, char *const msg, const si
     for (int32_t i = 0; i < UiGame_PartyCount(); i++)
     {
         struct Pokemon *const mon = &gPlayerParty[i];
-        if (GetMonData(mon, MON_DATA_IS_EGG) == 0 && GetMonData(mon, MON_DATA_HP) == 0)
+        if (GetMonData(mon, MON_DATA_IS_EGG) == 0
+            && GetMonData(mon, MON_DATA_HP) == 0
+            && !VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
         {
             const uint16_t maxHp = (uint16_t)GetMonData(mon, MON_DATA_MAX_HP);
             const uint32_t zero = 0;
@@ -441,6 +444,11 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
     if (GetMonData(mon, MON_DATA_IS_EGG) != 0)
     {
         snprintf(msg, cap, UI_TR("It can't be used on an EGG."));
+        return UI_ITEM_FAIL;
+    }
+    if (VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
+    {
+        snprintf(msg, cap, UI_TR("That POKéMON has fallen!"));
         return UI_ITEM_FAIL;
     }
 

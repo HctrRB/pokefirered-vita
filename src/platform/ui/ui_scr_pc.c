@@ -8,6 +8,7 @@
 #include "ui_internal.h"
 #include "ui_game.h"
 #include "platform/ui.h"
+#include "platform/vita_nuzlocke.h"
 #include "../vita/vita_platform.h"
 
 #pragma GCC diagnostic push
@@ -151,13 +152,22 @@ static void Fail(const char *text)
 
 // ---------- Moving POKéMON ----------
 
+static bool CanLeavePartySlot(const int32_t pos)
+{
+    if (pos < 0 || pos >= PartyCount())
+        return false;
+    if (CountPartyAliveNonEggMonsExcept((u8)pos) != 0)
+        return true;
+    return PartyCount() > 1 && VitaNuzlocke_IsBlocked(GetMonData(&gPlayerParty[pos], MON_DATA_PERSONALITY));
+}
+
 static bool PickUp(void)
 {
     if (sArea == AREA_PARTY)
     {
         if (sPartyPos >= PartyCount())
             return false;
-        if (CountPartyAliveNonEggMonsExcept((u8)sPartyPos) == 0)
+        if (!CanLeavePartySlot(sPartyPos))
         {
             Fail(UI_TR("That's your last POKéMON!"));
             return false;
@@ -183,6 +193,11 @@ static void PutDown(void)
 {
     if (sArea == AREA_PARTY)
     {
+        if (VitaNuzlocke_IsBlocked(GetMonData(&sHeld, MON_DATA_PERSONALITY)))
+        {
+            Fail(UI_TR("That POKéMON has fallen!"));
+            return;
+        }
         const int32_t n = PartyCount();
         if (sPartyPos < n)
         {
@@ -231,6 +246,11 @@ static void Withdraw(void)
     if (PartyCount() >= PARTY_SIZE)
     {
         Fail(UI_TR("Your party's full!"));
+        return;
+    }
+    if (VitaNuzlocke_IsBlocked(GetBoxMonData(BoxMon(sPos), MON_DATA_PERSONALITY)))
+    {
+        Fail(UI_TR("That POKéMON has fallen!"));
         return;
     }
     char name[16];
@@ -322,7 +342,7 @@ static bool ReleaseAllowed(void)
         return false;
     if (GetBoxMonData(bm, MON_DATA_IS_EGG)) { Fail(UI_TR("You can't release an EGG.")); return false; }
     if (ItemIsMail((u16)GetBoxMonData(bm, MON_DATA_HELD_ITEM))) { Fail(UI_TR("Please remove the MAIL.")); return false; }
-    if (sArea == AREA_PARTY && CountPartyAliveNonEggMonsExcept((u8)sPartyPos) == 0) { Fail(UI_TR("That's your last POKéMON!")); return false; }
+    if (sArea == AREA_PARTY && !CanLeavePartySlot(sPartyPos)) { Fail(UI_TR("That's your last POKéMON!")); return false; }
     return true;
 }
 
@@ -574,7 +594,7 @@ static void Act(int32_t id)
             UiParty_PushSummary(sPartyPos);
         break;
     case ACT_STORE:
-        if (CountPartyAliveNonEggMonsExcept((u8)sPartyPos) == 0) { Fail(UI_TR("That's your last POKéMON!")); break; }
+        if (!CanLeavePartySlot(sPartyPos)) { Fail(UI_TR("That's your last POKéMON!")); break; }
         if (ItemIsMail(HeldItemOf(bm))) { Fail(UI_TR("MAIL can't be stored!")); break; }
         OpenBoxList(true);
         break;

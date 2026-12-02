@@ -10,6 +10,10 @@
 #include "script_pokemon_util.h"
 #include "constants/items.h"
 #include "constants/pokemon.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita_extras.h"
+#include "platform/vita_nuzlocke.h"
+#endif
 
 static void CB2_ReturnFromChooseHalfParty(void);
 static void CB2_ReturnFromChooseBattleTowerParty(void);
@@ -23,6 +27,15 @@ void HealPlayerParty(void)
     // restore HP.
     for(i = 0; i < gPlayerPartyCount; i++)
     {
+#ifdef PLATFORM_VITA
+        if (VitaNuzlocke_IsBlocked(GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY)))
+        {
+            arg[0] = 0;
+            arg[1] = 0;
+            SetMonData(&gPlayerParty[i], MON_DATA_HP, arg);
+            continue;
+        }
+#endif
         u16 maxHP = GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP);
         arg[0] = maxHP;
         arg[1] = maxHP >> 8;
@@ -65,6 +78,13 @@ u8 ScriptGiveMon(u16 species, u8 level, u16 item, u32 unused1, u32 unused2, u8 u
     case MON_GIVEN_TO_PC:
         GetSetPokedexFlag(nationalDexNum, FLAG_SET_SEEN);
         GetSetPokedexFlag(nationalDexNum, FLAG_SET_CAUGHT);
+#ifdef PLATFORM_VITA
+        if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0)
+        {
+            VitaNuzlocke_RecordCatch(GetCurrentRegionMapSectionId(), species, level,
+                                     GetMonData(mon, MON_DATA_PERSONALITY), false);
+        }
+#endif
         break;
     }
 

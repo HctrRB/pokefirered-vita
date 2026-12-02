@@ -1518,6 +1518,9 @@
   "MINIGAME": [
    "src/platform/ui/ui_scr_choose.c"
   ],
+  "MISSED": [
+   "src/platform/ui/ui_scr_nuz.c"
+  ],
   "MISTY": [
    "src/platform/ui/ui_scr_card.c"
   ],
@@ -1584,6 +1587,9 @@
   ],
   "Method": [
    "src/platform/ui/ui_scr_nav.c"
+  ],
+  "Missed": [
+   "src/platform/ui/ui_scr_nuz.c"
   ],
   "Mono or stereo sound.": [
    "src/platform/ui/ui_scr_options.c"
@@ -2634,6 +2640,11 @@
   ],
   "That POKéMON can't participate.": [
    "src/platform/ui/ui_scr_choose.c"
+  ],
+  "That POKéMON has fallen!": [
+   "src/platform/ui/ui_game_battle.c",
+   "src/platform/ui/ui_game_items.c",
+   "src/platform/ui/ui_scr_pc.c"
   ],
   "That item can't be stored!": [
    "src/platform/ui/ui_scr_playerpc.c"

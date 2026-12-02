@@ -29,6 +29,7 @@
 #include "trade.h"
 #include "constants/daycare.h"
 #include "platform/vita_extras.h"
+#include "platform/vita_nuzlocke.h"
 #include "constants/region_map_sections.h"
 
 // Combination of RSE's Day-Care (re-used on Four Island), FRLG's Day-Care, and egg_hatch.c
@@ -1672,6 +1673,16 @@ static void AddHatchedMonToParty(u8 id)
 
     MonRestorePP(mon);
     CalculateMonStats(mon);
+#ifdef PLATFORM_VITA
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0)
+    {
+        VitaNuzlocke_RecordCatch(mapNameID,
+                                 (uint16_t)GetMonData(mon, MON_DATA_SPECIES),
+                                 (uint8_t)GetMonData(mon, MON_DATA_LEVEL),
+                                 GetMonData(mon, MON_DATA_PERSONALITY),
+                                 false);
+    }
+#endif
 }
 
 void ScriptHatchMon(void)

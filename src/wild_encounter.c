@@ -3,6 +3,8 @@
 #include "follower_mon.h"
 #include "platform/vita_encounters.h"
 #include "platform/vita_extras.h"
+#include "platform/vita_nuzlocke.h"
+#include "safari_zone.h"
 #endif
 #ifdef WIDESCREEN_SUPPORTED
 #include "platform/widescreen.h"
@@ -412,6 +414,8 @@ bool8 StandardWildEncounter(u32 currMetatileAttrs, u16 previousMetatileBehavior)
 #ifdef PLATFORM_VITA
     if (VitaExtras_GetFast(FAST_EXTRA_ENCOUNTER_RATE) == 1)
         return FALSE;
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetSafariZoneFlag() && !VitaNuzlocke_HasAlivePartyMon())
+        return FALSE;
 #endif
 
     headerId = GetCurrentMapWildMonHeaderId();
@@ -513,6 +517,13 @@ bool8 StandardWildEncounter(u32 currMetatileAttrs, u16 previousMetatileBehavior)
 void RockSmashWildEncounter(void)
 {
     u16 headerIdx = GetCurrentMapWildMonHeaderId();
+#ifdef PLATFORM_VITA
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetSafariZoneFlag() && !VitaNuzlocke_HasAlivePartyMon())
+    {
+        gSpecialVar_Result = FALSE;
+        return;
+    }
+#endif
     if (headerIdx == HEADER_NONE)
         gSpecialVar_Result = FALSE;
     else if (gWildMonHeaders[headerIdx].rockSmashMonsInfo == NULL)
@@ -533,6 +544,10 @@ bool8 SweetScentWildEncounter(void)
     s16 x, y;
     u16 headerId;
 
+#ifdef PLATFORM_VITA
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetSafariZoneFlag() && !VitaNuzlocke_HasAlivePartyMon())
+        return FALSE;
+#endif
     PlayerGetDestCoords(&x, &y);
     headerId = GetCurrentMapWildMonHeaderId();
     if (headerId != HEADER_NONE)
@@ -590,6 +605,10 @@ bool8 DoesCurrentMapHaveFishingMons(void)
 
 void FishingWildEncounter(u8 rod)
 {
+#ifdef PLATFORM_VITA
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetSafariZoneFlag() && !VitaNuzlocke_HasAlivePartyMon())
+        return;
+#endif
     GenerateFishingEncounter(gWildMonHeaders[GetCurrentMapWildMonHeaderId()].fishingMonsInfo, rod);
     IncrementGameStat(GAME_STAT_FISHING_CAPTURES);
     StartWildBattle();
@@ -2032,6 +2051,8 @@ static void VisiblePrefetch(u16 headerId)
 
 static void VisibleStartBattle(struct VisibleWild *v)
 {
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetSafariZoneFlag() && !VitaNuzlocke_HasAlivePartyMon())
+        return;
     ZeroEnemyPartyMons();
     CreateMon(&gEnemyParty[0], v->species, v->level, USE_RANDOM_IVS, TRUE, v->personality, OT_ID_PLAYER_ID, 0);
     VisibleRemove(v);

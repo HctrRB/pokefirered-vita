@@ -120,6 +120,7 @@ static bool Update(const UiInput *const in)
             else
             {
                 VitaNuzlocke_Reset();
+                VitaNuzlocke_Save();
                 sResetArmed = false;
                 UiList_Reset(&sList[0], Count(), ROWS);
                 PlaySE(SE_SUCCESS);
@@ -154,6 +155,7 @@ static void Build(void)
 
     const UiList *const l = &sList[sTab];
     const uint32_t green[2] = { UI_RGBA(110, 219, 151, 255), UI_COL_HP_HIGH };
+    const uint32_t amber[2] = { UI_RGBA(224, 174, 84, 255), UI_RGBA(182, 130, 44, 255) };
     const uint32_t red[2]   = { UI_RGBA(240, 120, 104, 255), UI_COL_HP_LOW };
 
     const int32_t total = Count();
@@ -175,9 +177,12 @@ static void Build(void)
                 UiSpr_MonIcon(rec->species, 0, LIST_X + 24, y + 2, 1);
                 snprintf(buf, sizeof(buf), "%s Lv%u", sp, (unsigned)rec->level);
                 UiText_Draw(UI_FACE_VT323, UI_BODY_PX, LIST_X + 64, y + 4, buf, ink);
-                const bool dead = (rec->status == VITA_NUZ_DEAD);
-                StateBadge(LIST_X + LIST_W - 160, y, dead ? UI_TR("FALLEN") : UI_TR("ALIVE"),
-                           dead ? red[0] : green[0], dead ? red[1] : green[1]);
+                if (rec->status == VITA_NUZ_DEAD)
+                    StateBadge(LIST_X + LIST_W - 160, y, UI_TR("FALLEN"), red[0], red[1]);
+                else if (rec->status == VITA_NUZ_MISSED)
+                    StateBadge(LIST_X + LIST_W - 160, y, UI_TR("MISSED"), amber[0], amber[1]);
+                else
+                    StateBadge(LIST_X + LIST_W - 160, y, UI_TR("ALIVE"), green[0], green[1]);
             }
         }
         else if (sTab == 1)
@@ -191,7 +196,7 @@ static void Build(void)
                 {
                     snprintf(buf, sizeof(buf), UI_TR("Lv%u"), (unsigned)m.level);
                     UiText_Draw(UI_FACE_VT323, UI_BODY_PX, LIST_X + 300, y + 4, buf, ink);
-                    const bool dead = (m.hp == 0U);
+                    const bool dead = m.fallen || (m.hp == 0U);
                     StateBadge(LIST_X + LIST_W - 160, y, dead ? UI_TR("FALLEN") : UI_TR("ALIVE"),
                                dead ? red[0] : green[0], dead ? red[1] : green[1]);
                 }
@@ -230,8 +235,10 @@ static void Build(void)
             UiGame_MapSecName(rec->mapSec, zone, sizeof(zone));
             UiGame_SpeciesName(rec->species, sp, sizeof(sp));
             UiText_Draw(UI_FACE_PS2P, 16, 628, 76, zone, UI_COL_INK);
-            snprintf(buf, sizeof(buf), "%s (Lv.%u) - %s", sp, (unsigned)rec->level,
-                     rec->status == VITA_NUZ_DEAD ? UI_TR("Fallen") : UI_TR("Caught"));
+            const char *const st = rec->status == VITA_NUZ_DEAD ? UI_TR("Fallen")
+                                 : rec->status == VITA_NUZ_MISSED ? UI_TR("Missed")
+                                 : UI_TR("Caught");
+            snprintf(buf, sizeof(buf), "%s (Lv.%u) - %s", sp, (unsigned)rec->level, st);
             UiW_TextWrapped(628, 108, 300, 30, buf, UI_COL_INK, 3);
         }
         else
@@ -245,7 +252,7 @@ static void Build(void)
         UiMon m;
         UiGame_Mon(l->sel, &m);
         UiText_Draw(UI_FACE_PS2P, 16, 628, 76, m.name, UI_COL_INK);
-        snprintf(buf, sizeof(buf), m.hp == 0U ? UI_TR("Fainted: it can no longer be used.") : UI_TR("Alive. Level cap: %u"),
+        snprintf(buf, sizeof(buf), (m.fallen || m.hp == 0U) ? UI_TR("Fainted: it can no longer be used.") : UI_TR("Alive. Level cap: %u"),
                  (unsigned)cap);
         UiW_TextWrapped(628, 108, 300, 30, buf, UI_COL_INK, 3);
     }
@@ -271,7 +278,7 @@ static void Build(void)
         if (rec != NULL)
         {
             if (rec->status == VITA_NUZ_DEAD) fallen++;
-            else alive++;
+            else if (rec->status == VITA_NUZ_ALIVE) alive++;
         }
     }
     UiW_Panel(612, 272, 332, 140);

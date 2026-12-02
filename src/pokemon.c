@@ -2280,6 +2280,13 @@ void BoxMonToMon(struct BoxPokemon *src, struct Pokemon *dest)
     value = MAIL_NONE;
     SetMonData(dest, MON_DATA_MAIL, &value);
     CalculateMonStats(dest);
+#ifdef PLATFORM_VITA
+    if (VitaNuzlocke_IsBlocked(GetBoxMonData(src, MON_DATA_PERSONALITY)))
+    {
+        value = 0;
+        SetMonData(dest, MON_DATA_HP, &value);
+    }
+#endif
 }
 
 static u8 GetLevelFromMonExp(struct Pokemon *mon)
@@ -4164,6 +4171,10 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
         return TRUE;
     if (gItemEffectTable[item - ITEM_POTION] == NULL && item != ITEM_ENIGMA_BERRY)
         return TRUE;
+#ifdef PLATFORM_VITA
+    if (!usedByAI && VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
+        return TRUE;
+#endif
 
     // Get item effect
     if (item == ITEM_ENIGMA_BERRY)
@@ -4697,6 +4708,10 @@ bool8 PokemonItemUseNoEffect(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mo
         return TRUE;
     if (gItemEffectTable[item - ITEM_POTION] == NULL && item != ITEM_ENIGMA_BERRY)
         return TRUE;
+#ifdef PLATFORM_VITA
+    if (VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
+        return TRUE;
+#endif
 
     // Get item effect
     if (item == ITEM_ENIGMA_BERRY)

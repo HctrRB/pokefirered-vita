@@ -12,6 +12,7 @@ typedef struct
     uint16_t species;          // SPECIES_EGG for eggs
     bool egg;
     bool shiny;
+    bool fallen;
     uint8_t level;
     uint8_t gender;            // MON_MALE / MON_FEMALE / MON_GENDERLESS
     uint16_t hp;

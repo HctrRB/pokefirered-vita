@@ -12,6 +12,9 @@
 #include "util.h"
 #include "constants/abilities.h"
 #include "constants/moves.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita_nuzlocke.h"
+#endif
 
 static EWRAM_DATA u8 sLinkSendTaskId = 0;
 static EWRAM_DATA u8 sLinkReceiveTaskId = 0;
@@ -305,7 +308,11 @@ static void SetBattlePartyIds(void)
                         if (GetMonData(&gPlayerParty[j], MON_DATA_HP) != 0
                          && GetMonData(&gPlayerParty[j], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
                          && GetMonData(&gPlayerParty[j], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
-                         && !GetMonData(&gPlayerParty[j], MON_DATA_IS_EGG))
+                         && !GetMonData(&gPlayerParty[j], MON_DATA_IS_EGG)
+#ifdef PLATFORM_VITA
+                         && !VitaNuzlocke_IsBlocked(GetMonData(&gPlayerParty[j], MON_DATA_PERSONALITY))
+#endif
+                        )
                         {
                             gBattlerPartyIndexes[i] = j;
                             break;
@@ -331,7 +338,11 @@ static void SetBattlePartyIds(void)
                          && GetMonData(&gPlayerParty[j], MON_DATA_SPECIES) != SPECIES_NONE  // Probably a typo by Game Freak. The rest use SPECIES2.
                          && GetMonData(&gPlayerParty[j], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
                          && !GetMonData(&gPlayerParty[j], MON_DATA_IS_EGG)
-                         && gBattlerPartyIndexes[i - 2] != j)
+                         && gBattlerPartyIndexes[i - 2] != j
+#ifdef PLATFORM_VITA
+                         && !VitaNuzlocke_IsBlocked(GetMonData(&gPlayerParty[j], MON_DATA_PERSONALITY))
+#endif
+                        )
                         {
                             gBattlerPartyIndexes[i] = j;
                             break;

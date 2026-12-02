@@ -715,6 +715,7 @@ bool UiGame_Mon(const int32_t slot, UiMon *const out)
     out->item = (uint16_t)GetMonData(mon, MON_DATA_HELD_ITEM);
     out->gender = out->egg ? MON_GENDERLESS : GetMonGender(mon);
     out->shiny = !out->egg && (IsMonShiny(mon) != 0);
+    out->fallen = !out->egg && VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY));
 
     if (out->egg)
     {
@@ -946,7 +947,7 @@ uint16_t UiGame_FieldMove(const int32_t slot, const int32_t idx)
     if (slot < 0 || slot >= UiGame_PartyCount() || idx < 0 || idx >= MAX_MON_MOVES)
         return MOVE_NONE;
     struct Pokemon *const mon = &gPlayerParty[slot];
-    if (GetMonData(mon, MON_DATA_IS_EGG))
+    if (GetMonData(mon, MON_DATA_IS_EGG) || VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
         return MOVE_NONE;
     const uint16_t mv = (uint16_t)GetMonData(mon, MON_DATA_MOVE1 + idx);
     switch (mv)
@@ -982,7 +983,8 @@ bool UiGame_ShareHp(const int32_t from, const int32_t to, char *const msg, const
     const uint16_t hpA = (uint16_t)GetMonData(a, MON_DATA_HP);
     const uint16_t hpB = (uint16_t)GetMonData(b, MON_DATA_HP);
     const uint16_t maxB = (uint16_t)GetMonData(b, MON_DATA_MAX_HP);
-    if (from == to || GetMonData(b, MON_DATA_IS_EGG) || hpB == 0 || hpB >= maxB)
+    if (from == to || GetMonData(b, MON_DATA_IS_EGG) || hpB == 0 || hpB >= maxB
+        || VitaNuzlocke_IsBlocked(GetMonData(b, MON_DATA_PERSONALITY)))
     {
         snprintf(msg, cap, "It can't be used on that POKéMON.");
         return false;

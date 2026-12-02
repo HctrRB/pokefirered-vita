@@ -5,6 +5,7 @@
 #include "ui_internal.h"
 #include "ui_game.h"
 #include "platform/ui.h"
+#include "platform/vita_nuzlocke.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wignored-qualifiers"
@@ -99,6 +100,8 @@ const char *UiGame_BattleSwitch(int32_t slot)
     struct Pokemon *const mon = &gPlayerParty[slot];
     if (GetMonData(mon, MON_DATA_IS_EGG))
         return UI_TR("An EGG can't battle!");
+    if (VitaNuzlocke_IsBlocked(GetMonData(mon, MON_DATA_PERSONALITY)))
+        return UI_TR("That POKéMON has fallen!");
     if (GetMonData(mon, MON_DATA_HP) == 0)
         return UI_TR("It has no energy left to battle!");
     if (UiGame_MonIsInBattle(slot))

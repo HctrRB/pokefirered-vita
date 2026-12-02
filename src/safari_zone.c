@@ -5,6 +5,9 @@
 #include "script.h"
 #include "event_data.h"
 #include "field_screen_effect.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita_nuzlocke.h"
+#endif
 
 EWRAM_DATA u8 gNumSafariBalls = 0;
 EWRAM_DATA u16 gSafariZoneStepCounter = 0;
@@ -59,6 +62,9 @@ void SafariZoneRetirePrompt(void)
 
 void CB2_EndSafariBattle(void)
 {
+#ifdef PLATFORM_VITA
+    VitaNuzlocke_OnWildBattleEnd();
+#endif
     if (gNumSafariBalls != 0)
     {
         SetMainCallback2(CB2_ReturnToField);

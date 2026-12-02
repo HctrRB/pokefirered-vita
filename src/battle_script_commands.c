@@ -2970,7 +2970,9 @@ static void Cmd_dofaintanimation(void)
                 const u32 personality = GetMonData(mon, MON_DATA_PERSONALITY);
                 const u16 species = GetMonData(mon, MON_DATA_SPECIES);
                 if (species != SPECIES_NONE && species != SPECIES_EGG)
-                    VitaNuzlocke_MarkDead(personality, species);
+                    VitaNuzlocke_MarkDead(personality, species,
+                                          GetCurrentRegionMapSectionId(),
+                                          (uint8_t)GetMonData(mon, MON_DATA_LEVEL));
             }
         }
 #endif
@@ -9811,10 +9813,12 @@ static void Cmd_givecaughtmon(void)
     if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0)
     {
         struct Pokemon *const caught = &gEnemyParty[gBattlerPartyIndexes[gBattlerAttacker ^ BIT_SIDE]];
-        VitaNuzlocke_RecordCatch(GetCurrentRegionMapSectionId(),
+        const uint16_t mapSec = GetCurrentRegionMapSectionId();
+        VitaNuzlocke_RecordCatch(mapSec,
                                  (uint16_t)GetMonData(caught, MON_DATA_SPECIES),
                                  (uint8_t)GetMonData(caught, MON_DATA_LEVEL),
-                                 GetMonData(caught, MON_DATA_PERSONALITY));
+                                 GetMonData(caught, MON_DATA_PERSONALITY),
+                                 VitaNuzlocke_CanCatch(mapSec));
     }
 #endif
 

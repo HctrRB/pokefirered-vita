@@ -33,6 +33,10 @@
 #include "constants/songs.h"
 #include "constants/region_map_sections.h"
 #include "constants/moves.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita_extras.h"
+#include "platform/vita_nuzlocke.h"
+#endif
 #include "sloopsvc.h"
 
 // Values for signaling to/from the link partner
@@ -1091,6 +1095,16 @@ static void TradeMons(u8 playerPartyIdx, u8 partnerPartyIdx)
         GiveMailToMon2(playerMon, &gLinkPartnerMail[partnerMail]);
 
     UpdatePokedexForReceivedMon(playerPartyIdx);
+#ifdef PLATFORM_VITA
+    if (VitaExtras_GetFast(FAST_EXTRA_NUZLOCKE) != 0 && !GetMonData(playerMon, MON_DATA_IS_EGG))
+    {
+        VitaNuzlocke_RecordCatch(GetCurrentRegionMapSectionId(),
+                                 (uint16_t)GetMonData(playerMon, MON_DATA_SPECIES),
+                                 (uint8_t)GetMonData(playerMon, MON_DATA_LEVEL),
+                                 GetMonData(playerMon, MON_DATA_PERSONALITY),
+                                 false);
+    }
+#endif
     if (gReceivedRemoteLinkPlayers)
         TryEnableNationalDexFromLinkPartner();
 }
