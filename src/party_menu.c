@@ -4750,9 +4750,9 @@ void ItemUseCB_PPUp(u8 taskId, TaskFunc func)
 
 u16 ItemIdToBattleMoveId(u16 item)
 {
-    u16 tmNumber = item - ITEM_TM01_FOCUS_PUNCH;
-
-    return sTMHMMoves[tmNumber];
+    if (item < ITEM_TM01_FOCUS_PUNCH || item >= ITEM_TM01_FOCUS_PUNCH + ARRAY_COUNT(sTMHMMoves))
+        return MOVE_NONE;
+    return sTMHMMoves[item - ITEM_TM01_FOCUS_PUNCH];
 }
 
 bool8 IsMoveHm(u16 move)

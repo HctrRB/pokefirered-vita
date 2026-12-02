@@ -813,7 +813,7 @@ void Mail_LayoutForUi(const struct Mail *mail, struct MailUiLayout *out)
         if (senderBuf[i] == EOS)
             break;
     }
-    senderBuf[ARRAY_COUNT(senderBuf) - 1] = EOS;
+    senderBuf[i] = EOS;
     if (StringLength(senderBuf) < 6)
         ConvertInternationalString(senderBuf, LANGUAGE_JAPANESE);
 

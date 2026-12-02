@@ -43,5 +43,8 @@ u8 CanUseEscapeRopeOnCurrMap(void);
 u8 CheckIfItemIsTMHMOrEvolutionStone(u16 itemId);
 void ShouldOfferAnotherRepel(void);
 void SetRepelStepsFromLastRepel(void);
+void ItemUse_SetLastRepelItem(u16 itemId);
+bool8 ItemUse_CanFish(void);
+bool8 ItemUse_CanUseVsSeekerOnCurrMap(void);
 
 #endif //GUARD_ITEM_USE_H

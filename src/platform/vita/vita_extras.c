@@ -8,6 +8,7 @@
 #include "item.h"
 #include "money.h"
 #include "pokedex.h"
+#include "characters.h"
 #include "sound.h"
 #include "constants/flags.h"
 #include "constants/items.h"
@@ -370,9 +371,18 @@ static void ActGiveMegaKit(void)
     PlaySE(SE_SAVE);
 }
 
+static bool sLastActionOk = true;
+
+static bool HasLoadedSave(void)
+{
+    return gSaveBlock1Ptr != NULL && gSaveBlock2Ptr != NULL
+        && gSaveBlock2Ptr->playerName[0] != 0
+        && gSaveBlock2Ptr->playerName[0] != EOS;
+}
+
 static void ActMaxMoney(void)
 {
-    if (gSaveBlock1Ptr != NULL)
+    if (HasLoadedSave())
     {
         SetMoney(&gSaveBlock1Ptr->money, 999999);
         PlaySE(SE_SAVE);
@@ -381,7 +391,7 @@ static void ActMaxMoney(void)
 
 static void ActInfiniteMoneyToggle(void)
 {
-    if (CtrSettings_GetInt("infinite_money", 0) != 0)
+    if (HasLoadedSave() && CtrSettings_GetInt("infinite_money", 0) != 0)
         ActMaxMoney();
 }
 
@@ -443,9 +453,14 @@ static void ActGiveItemsNow(void)
     if (ItemId_GetPocket(item) == POCKET_KEY_ITEMS)
         qty = 1;
     if (item != ITEM_NONE && CheckBagHasSpace(item, qty) && AddBagItem(item, qty))
+    {
         PlaySE(SE_SAVE);
+    }
     else
+    {
+        sLastActionOk = false;
         PlaySE(SE_FAILURE);
+    }
 }
 
 static void ActStepZoom(int direction) { CtrSettings_StepVoxelZoom(direction); }
@@ -488,6 +503,7 @@ const VitaExtra gVitaExtras[] = {
     { VITA_TAB_BATTLE,   UI_N("GROWTH"),  UI_N("TRADE EVO 40"), "trade_evo",       2, 0, gVitaExtrasOffOn, NULL, NULL, NULL },
     { VITA_TAB_BATTLE,   UI_N("GROWTH"),  UI_N("FAST EGGS"),    "fast_eggs",       2, 0, gVitaExtrasOffOn, NULL, NULL, NULL },
     { VITA_TAB_BATTLE,   UI_N("GROWTH"),  UI_N("REUSABLE TMS"), "reusable_tms",    2, 0, gVitaExtrasOffOn, NULL, NULL, NULL },
+    { VITA_TAB_BATTLE,   UI_N("GROWTH"),  UI_N("SHOW IV/EV"),   "ivs_evs",         2, 0, gVitaExtrasOffOn, NULL, NULL, NULL },
 
     // MODES
     { VITA_TAB_MODES,    UI_N("CHALLENGE"),UI_N("NUZLOCKE"),    "nuzlocke",        2, 0, gVitaExtrasOffOn, NULL, NULL, NULL },
@@ -533,8 +549,14 @@ uint8_t VitaExtras_ValueIndex(const VitaExtra *const extra)
     return (uint8_t)(raw % extra->count);
 }
 
+bool VitaExtras_LastActionSucceeded(void)
+{
+    return sLastActionOk;
+}
+
 void VitaExtras_Step(const VitaExtra *const extra, const int direction)
 {
+    sLastActionOk = true;
     if (extra == NULL)
         return;
 

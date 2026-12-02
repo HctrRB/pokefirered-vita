@@ -260,7 +260,15 @@ static void DoAction(const int32_t act)
         }
         else
         {
-            PlaySE(r == UI_USE_DONE ? SE_USE_ITEM : SE_FAILURE);
+            if (r == UI_USE_DONE)
+            {
+                const bool isRepel = (item == ITEM_REPEL || item == ITEM_SUPER_REPEL || item == ITEM_MAX_REPEL);
+                PlaySE(isRepel ? SE_REPEL : SE_USE_ITEM);
+            }
+            else
+            {
+                PlaySE(SE_FAILURE);
+            }
             UiKit_Toast("%s", msg);
             Refresh();
         }
@@ -269,9 +277,7 @@ static void DoAction(const int32_t act)
     case ACT_CHECK:
     {
         struct Mail blank;
-        memset(&blank, 0, sizeof(blank));
-        for (int32_t i = 0; i < MAIL_WORDS_COUNT; i++)
-            blank.words[i] = 0xFFFF;
+        ClearMailStruct(&blank);
         blank.itemId = item;
         PlaySE(SE_SELECT);
         UiMailRead_Open(&blank, UI_TR("BAG"));

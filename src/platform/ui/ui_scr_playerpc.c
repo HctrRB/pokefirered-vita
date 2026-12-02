@@ -603,18 +603,35 @@ const UiScreen gUiPlayerPcScreen = { Enter, Update, Build, Resume };
 
 // ---------------------------------------------------------------- reading a mail
 
+static struct Mail sReadingCopy;
 static const struct Mail *sReading;
 static const char *sReadHeader;
 
 void UiMailRead_Set(const struct Mail *mail)
 {
-    sReading = mail;
+    if (mail != NULL)
+    {
+        sReadingCopy = *mail;
+        sReading = &sReadingCopy;
+    }
+    else
+    {
+        sReading = NULL;
+    }
     sReadHeader = NULL;
 }
 
 void UiMailRead_Open(const struct Mail *mail, const char *header)
 {
-    sReading = mail;
+    if (mail != NULL)
+    {
+        sReadingCopy = *mail;
+        sReading = &sReadingCopy;
+    }
+    else
+    {
+        sReading = NULL;
+    }
     sReadHeader = header;
     UiNav_Push(&gUiMailReadScreen);
 }

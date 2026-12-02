@@ -11,6 +11,7 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wignored-qualifiers"
 #include "global.h"
+#include "battle.h"
 #include "berry_powder.h"
 #include "bike.h"
 #include "coins.h"
@@ -19,7 +20,10 @@
 #include "event_data.h"
 #include "event_object_movement.h"
 #include "evolution_scene.h"
+#include "field_fadetransition.h"
 #include "field_player_avatar.h"
+#include "field_specials.h"
+#include "field_weather.h"
 #include "fieldmap.h"
 #include "item.h"
 #include "item_menu.h"
@@ -32,6 +36,7 @@
 #include "party_menu.h"
 #include "pokemon.h"
 #include "quest_log.h"
+#include "scanline_effect.h"
 #include "script.h"
 #include "sound.h"
 #include "task.h"
@@ -165,8 +170,32 @@ void UiGame_Register(const uint16_t itemId)
 
 static uint16_t sAfterItem;
 
+static void Task_UiReturnWaitForFade(u8 taskId)
+{
+    if (IsWeatherNotFadingIn() == TRUE)
+    {
+        UnfreezeObjectEvents();
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+    }
+}
+
+static bool8 FieldCB2_UiReturnFromSubscreen(void)
+{
+    FreezeObjectEvents();
+    LockPlayerFieldControls();
+    FadeInFromBlack();
+    CreateTask(Task_UiReturnWaitForFade, 10);
+    gExitStairsMovementDisabled = FALSE;
+    return TRUE;
+}
+
 static void AfterClose_EscapeRope(void)
 {
+    LockPlayerFieldControls();
+    FreezeObjectEvents();
+    HandleEnforcedLookDirectionOnPlayerStopMoving();
+    StopPlayerAvatar();
     Overworld_ResetStateAfterDigEscRope();
     gSpecialVar_ItemId = ITEM_ESCAPE_ROPE;
     CreateTask(Task_UseDigEscapeRopeOnField, 8);
@@ -251,6 +280,7 @@ UiUseResult UiGame_UseFromBag(const uint16_t itemId, char *const msg, const size
         }
         ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, NULL, itemId, 0xFFFF);
         VarSet(VAR_REPEL_STEP_COUNT, ItemId_GetHoldEffectParam(itemId));
+        ItemUse_SetLastRepelItem(itemId);
         RemoveBagItem(itemId, 1);
         snprintf(msg, cap, UI_TR("The REPEL was sprayed!"));
         return UI_USE_DONE;
@@ -336,6 +366,17 @@ UiUseResult UiGame_UseFromBag(const uint16_t itemId, char *const msg, const size
         || fn == FieldUseFunc_EvoItem)
         return UI_USE_TARGET;
 
+    if (fn == FieldUseFunc_Rod && !ItemUse_CanFish())
+    {
+        snprintf(msg, cap, UI_TR("It can't be used here."));
+        return UI_USE_FAIL;
+    }
+    if (fn == FieldUseFunc_VsSeeker && !ItemUse_CanUseVsSeekerOnCurrMap())
+    {
+        snprintf(msg, cap, UI_TR("It can't be used here."));
+        return UI_USE_FAIL;
+    }
+
     if (fn != NULL && fn != FieldUseFunc_OakStopsYou && fn != FieldUseFunc_Mail)
     {
         sAfterItem = itemId;
@@ -375,12 +416,19 @@ static void Stats(struct Pokemon *const mon, int16_t out[6], uint8_t *const lv)
 
 static uint8_t sEvoSlot;
 static uint16_t sEvoSpecies;
+static bool8 sEvoCanStop;
 
 static void AfterClose_Evolve(void)
 {
+    LockPlayerFieldControls();
+    FreezeObjectEvents();
+    StopPokemonLeagueLightingEffectTask();
+    ScanlineEffect_Stop();
+    ResetTasks();
     CleanupOverworldWindowsAndTilemaps();
+    gFieldCallback2 = FieldCB2_UiReturnFromSubscreen;
     gCB2_AfterEvolution = CB2_ReturnToField;
-    BeginEvolutionScene(&gPlayerParty[sEvoSlot], sEvoSpecies, FALSE, sEvoSlot);
+    BeginEvolutionScene(&gPlayerParty[sEvoSlot], sEvoSpecies, sEvoCanStop, sEvoSlot);
 }
 
 UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDelta *const delta,
@@ -396,9 +444,14 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
         return UI_ITEM_FAIL;
     }
 
-    const uint16_t move = ItemIdToBattleMoveId(item);
-    if (ItemId_GetPocket(item) == POCKET_TM_CASE && move != MOVE_NONE)
+    if (ItemId_GetPocket(item) == POCKET_TM_CASE)
     {
+        const uint16_t move = ItemIdToBattleMoveId(item);
+        if (move == MOVE_NONE)
+        {
+            snprintf(msg, cap, UI_TR("It can't learn that move."));
+            return UI_ITEM_FAIL;
+        }
         if (MonKnowsMove(mon, move))
         {
             snprintf(msg, cap, UI_TR("It already knows that move."));
@@ -432,6 +485,7 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
         ItemUse_SetQuestLogEvent(QL_EVENT_USED_ITEM, mon, item, 0xFFFF);
         sEvoSlot = (uint8_t)slot;
         sEvoSpecies = target;
+        sEvoCanStop = FALSE;
         *afterClose = AfterClose_Evolve;
         return UI_ITEM_CLOSE;
     }
@@ -458,26 +512,57 @@ UiItemResult UiGame_ItemOnMon(const int32_t slot, const uint16_t item, UiStatDel
     CalculateMonStats(mon);
     Stats(mon, delta->after, &delta->levelAfter);
 
-    if (delta->levelAfter > delta->levelBefore)
-    {
-        u16 learned = MonTryLearningNewMove(mon, TRUE);
-        while (learned != 0 && learned != MON_HAS_MAX_MOVES)
-            learned = MonTryLearningNewMove(mon, FALSE);
-        const uint16_t evoTarget = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, 0);
-        if (evoTarget != SPECIES_NONE && (IsNationalPokedexViewEnabled() || evoTarget <= KANTO_DEX_COUNT))
-        {
-            sEvoSlot = (uint8_t)slot;
-            sEvoSpecies = evoTarget;
-            *afterClose = AfterClose_Evolve;
-            return UI_ITEM_CLOSE;
-        }
-    }
-
     bool changed = delta->levelAfter != delta->levelBefore;
     for (int32_t i = 0; i < 6; i++)
         changed |= (delta->after[i] != delta->before[i]);
     snprintf(msg, cap, UI_TR("It was used."));
     return changed ? UI_ITEM_DELTA : UI_ITEM_DONE;
+}
+
+UiLevelUpStep UiGame_LevelUpNext(const int32_t slot, const bool first, uint16_t *const moveOut,
+                                 char *const msg, const size_t cap, void (**const afterClose)(void))
+{
+    struct Pokemon *const mon = &gPlayerParty[slot];
+    *moveOut = MOVE_NONE;
+    *afterClose = NULL;
+    msg[0] = '\0';
+
+    const u16 learned = MonTryLearningNewMove(mon, first ? TRUE : FALSE);
+    if (learned == MON_HAS_MAX_MOVES)
+    {
+        *moveOut = gMoveToLearn;
+        return UI_LV_FORGET;
+    }
+    if (learned != 0)
+    {
+        char mname[24];
+        UiGame_MoveName(learned, mname, sizeof(mname));
+        snprintf(msg, cap, UI_TR("Learned %s!"), mname);
+        return UI_LV_LEARNED;
+    }
+
+    const uint16_t evoTarget = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, 0);
+    if (evoTarget != SPECIES_NONE && (IsNationalPokedexViewEnabled() || evoTarget <= KANTO_DEX_COUNT))
+    {
+        sEvoSlot = (uint8_t)slot;
+        sEvoSpecies = evoTarget;
+        sEvoCanStop = TRUE;
+        *afterClose = AfterClose_Evolve;
+        return UI_LV_EVOLVE;
+    }
+    return UI_LV_DONE;
+}
+
+bool UiGame_ReplaceLevelMove(const int32_t slot, const uint16_t move, const int32_t moveIdx)
+{
+    struct Pokemon *const mon = &gPlayerParty[slot];
+    if (move == MOVE_NONE || moveIdx < 0 || moveIdx >= MAX_MON_MOVES)
+        return false;
+    if (IsMoveHm((uint16_t)GetMonData(mon, MON_DATA_MOVE1 + moveIdx)))
+        return false;
+    RemoveMonPPBonus(mon, (u8)moveIdx);
+    SetMonMoveSlot(mon, move, (u8)moveIdx);
+    return true;
 }
 
 bool UiGame_ItemOnMove(const int32_t slot, const uint16_t item, const int32_t moveIdx)
@@ -553,13 +638,19 @@ static void CB2_AfterWriteMailFromUi(void)
         if (mailItem != ITEM_NONE)
             AddBagItem(mailItem, 1);
     }
+    gFieldCallback2 = FieldCB2_UiReturnFromSubscreen;
     SetMainCallback2(CB2_ReturnToField);
 }
 
 static void AfterClose_WriteMail(void)
 {
     const u8 mailId = (u8)GetMonData(&gPlayerParty[sMailGiveSlot], MON_DATA_MAIL);
+    LockPlayerFieldControls();
+    FreezeObjectEvents();
+    StopPokemonLeagueLightingEffectTask();
+    ScanlineEffect_Stop();
     CleanupOverworldWindowsAndTilemaps();
+    gFieldCallback2 = FieldCB2_UiReturnFromSubscreen;
     DoEasyChatScreen(EASY_CHAT_TYPE_MAIL, gSaveBlock1Ptr->mail[mailId].words, CB2_AfterWriteMailFromUi);
 }
 

@@ -1377,7 +1377,9 @@ static UiList sTList;
 static UiMenu sMoveMenu;
 static bool sDeltaOpen;
 static UiStatDelta sDelta;
-static int32_t sMenuKind; // 0 PP item, 1 forget a move, 2 swap held item
+static bool sLevelUpPending;
+static uint16_t sLearnMove;
+static int32_t sMenuKind; // 0 PP item, 1 forget TM move, 2 swap held item, 3 forget level-up move
 
 void UiTarget_Set(const int32_t mode, const uint16_t itemId)
 {
@@ -1390,6 +1392,8 @@ static void TargetEnter(void)
     sTList.sel = sTList.first = 0;
     sMoveMenu.open = false;
     sDeltaOpen = false;
+    sLevelUpPending = false;
+    sLearnMove = MOVE_NONE;
     UiList_Reset(&sTList, UiGame_PartyCount(), PARTY_SIZE);
 }
 
@@ -1416,6 +1420,42 @@ static void AfterUse(void)
         UiNav_Pop();
 }
 
+static void StepLevelUp(const int32_t slot, const bool first)
+{
+    char msg[96];
+    void (*after)(void) = NULL;
+    uint16_t move = MOVE_NONE;
+    const UiLevelUpStep step = UiGame_LevelUpNext(slot, first, &move, msg, sizeof(msg), &after);
+    switch (step)
+    {
+    case UI_LV_LEARNED:
+        PlaySE(SE_SUCCESS);
+        UiKit_Toast("%s", msg);
+        StepLevelUp(slot, false);
+        break;
+    case UI_LV_FORGET:
+    {
+        char mname[24], title[48];
+        sLearnMove = move;
+        sMenuKind = 3;
+        UiGame_MoveName(move, mname, sizeof(mname));
+        snprintf(title, sizeof(title), UI_TR("LEARN %s?"), mname);
+        PlaySE(SE_SELECT);
+        MovesMenu(slot, title, true);
+        break;
+    }
+    case UI_LV_EVOLVE:
+        sLevelUpPending = false;
+        UiNav_Close(after);
+        break;
+    case UI_LV_DONE:
+    default:
+        sLevelUpPending = false;
+        AfterUse();
+        break;
+    }
+}
+
 static bool TargetUpdate(const UiInput *const in)
 {
     sFrame++;
@@ -1427,15 +1467,47 @@ static bool TargetUpdate(const UiInput *const in)
         {
             PlaySE(SE_SELECT);
             sDeltaOpen = false;
-            AfterUse();
+            if (sLevelUpPending)
+                StepLevelUp(slot, true);
+            else
+                AfterUse();
         }
         return true;
     }
     if (sMoveMenu.open)
     {
         const int32_t id = UiMenu_Update(&sMoveMenu, in);
-        if (id == UI_MENU_NONE || id == UI_MENU_CANCEL || id == 9)
+        if (id == UI_MENU_NONE)
             return true;
+        if (id == UI_MENU_CANCEL || id == 9)
+        {
+            if (sMenuKind == 3)
+            {
+                sLearnMove = MOVE_NONE;
+                StepLevelUp(slot, false);
+            }
+            return true;
+        }
+        if (sMenuKind == 3)
+        {
+            if (UiGame_ReplaceLevelMove(slot, sLearnMove, id))
+            {
+                PlaySE(SE_SUCCESS);
+                UiKit_Toast(UI_TR("1, 2, and... Poof! It learned the new move."));
+                sLearnMove = MOVE_NONE;
+                StepLevelUp(slot, false);
+            }
+            else
+            {
+                PlaySE(SE_FAILURE);
+                UiKit_Toast(UI_TR("HM moves can't be forgotten now."));
+                char mname[24], title[48];
+                UiGame_MoveName(sLearnMove, mname, sizeof(mname));
+                snprintf(title, sizeof(title), UI_TR("LEARN %s?"), mname);
+                MovesMenu(slot, title, true);
+            }
+            return true;
+        }
         if (sMenuKind == 2)
         {
             if (id == 1)
@@ -1626,7 +1698,11 @@ static bool TargetUpdate(const UiInput *const in)
     {
     case UI_ITEM_FAIL: PlaySE(SE_FAILURE); UiKit_Toast("%s", msg); break;
     case UI_ITEM_DONE: PlaySE(SE_USE_ITEM); UiKit_Toast("%s", msg); AfterUse(); break;
-    case UI_ITEM_DELTA: PlaySE(SE_USE_ITEM); sDeltaOpen = true; break;
+    case UI_ITEM_DELTA:
+        PlaySE(SE_USE_ITEM);
+        sLevelUpPending = (sDelta.levelAfter > sDelta.levelBefore);
+        sDeltaOpen = true;
+        break;
     case UI_ITEM_CHOOSE_MOVE: PlaySE(SE_SELECT); sMenuKind = 0; MovesMenu(a, UI_TR("WHICH MOVE?"), false); break;
     case UI_ITEM_FORGET_MOVE: PlaySE(SE_SELECT); sMenuKind = 1; MovesMenu(a, UI_TR("FORGET WHICH MOVE?"), true); break;
     case UI_ITEM_CLOSE: UiNav_Close(after); break;

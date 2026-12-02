@@ -96,6 +96,7 @@ bool VitaExtras_IsClassicGbaUi(void);
 int32_t VitaExtras_Get(const char *key);
 void VitaExtras_Set(const char *key, int32_t value);
 void VitaExtras_Step(const VitaExtra *extra, int direction);
+bool VitaExtras_LastActionSucceeded(void);
 uint8_t VitaExtras_ValueIndex(const VitaExtra *extra);
 unsigned VitaExtras_GetTabExtraCount(uint8_t tab);
 const VitaExtra *VitaExtras_GetTabExtra(uint8_t tab, unsigned index);

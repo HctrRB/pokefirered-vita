@@ -1373,6 +1373,9 @@
   "LEARN": [
    "src/platform/ui/ui_scr_forget.c"
   ],
+  "LEARN %s?": [
+   "src/platform/ui/ui_scr_party.c"
+  ],
   "LEARN A MOVE": [
    "src/platform/ui/ui_scr_forget.c"
   ],
@@ -1412,6 +1415,9 @@
   ],
   "Leader %s (%s)": [
    "src/platform/ui/ui_scr_card.c"
+  ],
+  "Learned %s!": [
+   "src/platform/ui/ui_game_items.c"
   ],
   "Leave the SAFARI GAME.": [
    "src/platform/ui/ui_scr_hub.c"
@@ -2287,6 +2293,9 @@
   "SHINY ODDS": [
    "src/platform/vita/vita_extras.c"
   ],
+  "SHOW IV/EV": [
+   "src/platform/vita/vita_extras.c"
+  ],
   "SIZE": [
    "src/platform/ui/ui_scr_dex.c"
   ],
@@ -2445,6 +2454,12 @@
   ],
   "Share HP with which POKéMON?": [
    "src/platform/ui/ui_scr_party.c"
+  ],
+  "Shift wild encounters by time of day.": [
+   "src/platform/ui/ui_scr_options.c"
+  ],
+  "Show IVs and EVs on the POKEMON summary screen.": [
+   "src/platform/ui/ui_scr_options.c"
   ],
   "Show the move animations in battle.": [
    "src/platform/ui/ui_scr_options.c"
@@ -2633,6 +2648,7 @@
    "src/platform/ui/ui_scr_pc.c"
   ],
   "The BAG is full.": [
+   "src/platform/ui/ui_scr_options.c",
    "src/platform/ui/ui_scr_party.c",
    "src/platform/ui/ui_scr_pc.c"
   ],

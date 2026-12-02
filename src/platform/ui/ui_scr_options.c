@@ -83,7 +83,7 @@ static const struct { const char *key, *help; } sExtraHelp[] = {
     { "voxel",          UI_N("Draw the overworld as a 3D voxel diorama.") },
     { "voxel_fps",      UI_N("Frame rate of the 3D world. 60 uses more battery.") },
     { "voxel_hd2d",     UI_N("LOW: sway, relief, particles. MED/HIGH: + bloom, shafts, grade.") },
-    { "voxel_pitch",    UI_N("Camera tilt angle in 3D view.") },
+    { "voxel_fov",      UI_N("Camera tilt angle in 3D view.") },
     { "voxel_zoom",     UI_N("Camera zoom level in 3D view.") },
     { "voxel_bloom",    UI_N("Glow of bright parts of the world (0 = off). Needs HD-2D MED or HIGH.") },
     { "voxel_sky_bloom",UI_N("Sun and moon sky glow (5 = normal). Needs HD-2D MED or HIGH.") },
@@ -95,6 +95,7 @@ static const struct { const char *key, *help; } sExtraHelp[] = {
     { "field_hms",      UI_N("Use field moves directly when interacting in the world.") },
     { "repel_prompt",   UI_N("Ask to use another REPEL when one wears off.") },
     { "daynight",       UI_N("Light changes with the clock.") },
+    { "timed_encounters",UI_N("Shift wild encounters by time of day.") },
     { "clock_speed",    UI_N("How fast the in-game clock runs.") },
     { "visible_wild",   UI_N("Wild POKEMON roam the grass and water; touch one to battle.") },
     { "encounter_rate", UI_N("How often wild POKEMON appear.") },
@@ -106,6 +107,7 @@ static const struct { const char *key, *help; } sExtraHelp[] = {
     { "trade_evo",      UI_N("Trade evolutions happen at level 40.") },
     { "fast_eggs",      UI_N("EGGS hatch much sooner.") },
     { "reusable_tms",   UI_N("TMs are not used up.") },
+    { "ivs_evs",        UI_N("Show IVs and EVs on the POKEMON summary screen.") },
     { "nuzlocke",       UI_N("One catch per area; fainted POKEMON are lost.") },
     { "level_cap",      UI_N("Limit levels to the next GYM LEADER's ace.") },
     { "shiny_odds",     UI_N("Chance that a wild POKEMON is shiny.") },
@@ -248,7 +250,12 @@ static void Step(const OptRow *const r, const int32_t dir)
         VitaExtras_Step(r->ex, dir);
         UiTheme_Refresh();
         if (r->ex->count == 0)
-            UiKit_Toast(UI_TR("Applied: %s"), UiLocale_Lookup(r->ex->name));
+        {
+            if (VitaExtras_LastActionSucceeded())
+                UiKit_Toast(UI_TR("Applied: %s"), UiLocale_Lookup(r->ex->name));
+            else
+                UiKit_Toast(UI_TR("The BAG is full."));
+        }
     }
 }
 
@@ -538,7 +545,8 @@ static void BuildGba(void)
                        UI_RGBA(255, 240, 238, 255), UI_RGBA(252, 224, 220, 255), C_WHITE, 1);
             UiW_GbaTextCentred(UI_FACE_VT323, 28, px, y + 5, pw, 30, buf,
                                UI_RGBA(216, 32, 24, 255), UI_RGBA(248, 200, 196, 255));
-            if (on && (row->kind == ROW_CORE || (row->kind == ROW_EXTRA && row->ex != NULL && row->ex->count > 1)))
+            if (on && (row->kind == ROW_CORE || (row->kind == ROW_EXTRA && row->ex != NULL
+                       && (row->ex->count > 1 || row->ex->step != NULL))))
             {
                 UiW_GbaArrowH(px - 18, y + 14, false, UI_RGBA(216, 32, 24, 255));
                 UiW_GbaArrowH(px + pw + 6, y + 14, true, UI_RGBA(216, 32, 24, 255));
@@ -590,7 +598,8 @@ static void Build(void)
         const int32_t vx = LIST_X + LIST_W - 60 - vw;
         UiW_Capsule(vx - 12, y + 4, vw + 24, 32);
         UiText_Draw(UI_FACE_VT323, UI_BODY_PX, vx, y + 4, buf, UI_COL_TITLE);
-        if (on && (row->kind == ROW_CORE || (row->kind == ROW_EXTRA && row->ex != NULL && row->ex->count > 1)))
+        if (on && (row->kind == ROW_CORE || (row->kind == ROW_EXTRA && row->ex != NULL
+                   && (row->ex->count > 1 || row->ex->step != NULL))))
         {
             UiText_Draw(UI_FACE_VT323, UI_BODY_PX, vx - 40, y + 4, "<", ink);
             UiText_Draw(UI_FACE_VT323, UI_BODY_PX, LIST_X + LIST_W - 40, y + 4, ">", ink);

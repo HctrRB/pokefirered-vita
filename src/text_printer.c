@@ -110,7 +110,28 @@ bool16 AddTextPrinter(struct TextPrinterTemplate *textSubPrinter, u8 speed, void
 #ifdef PLATFORM_VITA
     if (textSubPrinter->windowId < WINDOWS_MAX)
     {
-        gUiPrinterStart[textSubPrinter->windowId] = textSubPrinter->currentChar;
+        if (speed != TEXT_SKIP_DRAW && speed != 0)
+        {
+            gUiPrinterStart[textSubPrinter->windowId] = textSubPrinter->currentChar;
+        }
+        else if (textSubPrinter->windowId == 0 && textSubPrinter->currentChar != NULL)
+        {
+            /* Synchronous prints often pass stack buffers (e.g. Fishing_ShowDots): snapshot
+             * window 0 so the native dialogue mirror never dereferences dead stack memory. */
+            static u8 sUiSyncText[512];
+            u32 n = 0;
+            while (n + 1 < ARRAY_COUNT(sUiSyncText) && textSubPrinter->currentChar[n] != EOS)
+            {
+                sUiSyncText[n] = textSubPrinter->currentChar[n];
+                n++;
+            }
+            sUiSyncText[n] = EOS;
+            gUiPrinterStart[0] = sUiSyncText;
+        }
+        else
+        {
+            gUiPrinterStart[textSubPrinter->windowId] = NULL;
+        }
         gUiPrinterFont[textSubPrinter->windowId] = textSubPrinter->fontId;
         gUiPrinterSerial++;
         gUiPrinterWinSerial[textSubPrinter->windowId] = gUiPrinterSerial;

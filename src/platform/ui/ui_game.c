@@ -1040,9 +1040,17 @@ bool UiGame_GetPartySlot(const uint8_t slot, UiPartySlotSummary *const out)
     return UiGame_Mon((int32_t)slot, out);
 }
 
+static uint8_t SavedOptMod(const char *const key, const int fallback, const uint32_t mod)
+{
+    const int v = CtrSettings_GetInt(key, fallback);
+    return (uint8_t)((v >= 0 ? (uint32_t)v : (uint32_t)fallback) % mod);
+}
+
 uint8_t UiGame_GetTextSpeed(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsTextSpeed % 3U) : OPTIONS_TEXT_SPEED_MID;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsTextSpeed % 3U)
+        : SavedOptMod("gba_text_speed", OPTIONS_TEXT_SPEED_MID, 3U);
 }
 
 void UiGame_SetTextSpeed(const uint8_t value)
@@ -1055,7 +1063,9 @@ void UiGame_SetTextSpeed(const uint8_t value)
 
 uint8_t UiGame_GetBattleScene(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsBattleSceneOff & 1U) : 0U;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsBattleSceneOff & 1U)
+        : SavedOptMod("gba_battle_scene", 0, 2U);
 }
 
 void UiGame_SetBattleScene(const uint8_t value)
@@ -1068,7 +1078,9 @@ void UiGame_SetBattleScene(const uint8_t value)
 
 uint8_t UiGame_GetBattleStyle(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsBattleStyle & 1U) : OPTIONS_BATTLE_STYLE_SHIFT;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsBattleStyle & 1U)
+        : SavedOptMod("gba_battle_style", OPTIONS_BATTLE_STYLE_SHIFT, 2U);
 }
 
 void UiGame_SetBattleStyle(const uint8_t value)
@@ -1081,7 +1093,9 @@ void UiGame_SetBattleStyle(const uint8_t value)
 
 uint8_t UiGame_GetSoundMode(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsSound & 1U) : OPTIONS_SOUND_MONO;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsSound & 1U)
+        : SavedOptMod("gba_sound", OPTIONS_SOUND_MONO, 2U);
 }
 
 void UiGame_SetSoundMode(const uint8_t value)
@@ -1097,7 +1111,9 @@ void UiGame_SetSoundMode(const uint8_t value)
 
 uint8_t UiGame_GetButtonMode(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsButtonMode % 3U) : OPTIONS_BUTTON_MODE_HELP;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsButtonMode % 3U)
+        : SavedOptMod("gba_button_mode", OPTIONS_BUTTON_MODE_HELP, 3U);
 }
 
 void UiGame_SetButtonMode(const uint8_t value)
@@ -1110,7 +1126,9 @@ void UiGame_SetButtonMode(const uint8_t value)
 
 uint8_t UiGame_GetWindowFrame(void)
 {
-    return UiGame_HasSaveData() ? (uint8_t)(gSaveBlock2Ptr->optionsWindowFrameType % 10U) : 0U;
+    return UiGame_HasSaveData()
+        ? (uint8_t)(gSaveBlock2Ptr->optionsWindowFrameType % 10U)
+        : SavedOptMod("gba_window_frame", 0, 10U);
 }
 
 void UiGame_SetWindowFrame(const uint8_t value)
