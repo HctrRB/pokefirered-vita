@@ -3,8 +3,8 @@
  * and browser-based VPK generator.
  */
 
-import { applyLanguage, detectInitialLang, t } from "./i18n.js";
-import { inspectRomFile, readPayloadManifest } from "./rom-check.js";
+import { applyLanguage, detectInitialLang, t } from "./i18n.js?v=20261202";
+import { inspectRomFile, readPayloadManifest } from "./rom-check.js?v=20261202";
 
 const DEFAULT_MANIFEST_URL = "./web-manifest.json";
 const DEFAULT_PAYLOAD_URL = "./FireRedVita-WebPayload.zip";
