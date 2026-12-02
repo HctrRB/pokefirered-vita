@@ -77,10 +77,10 @@ The static site in `web/` runs completely client-side with zero backend:
 
 | File | Role |
 |---|---|
-| `web/index.html`, `web/css/app.css`, `web/css/design-system.css` | Bilingual (`EN` / `ES`) responsive landing page, FireRed volcanic dark theme, 960x544 capture slots and VPK builder UI |
-| `web/js/i18n.js` | English and Spanish UI strings kept in strict key parity (`builder/tests/test_web.py`) |
+| `web/index.html`, `web/css/app.css`, `web/css/design-system.css` | Bilingual (`EN` / `ES`) responsive landing page, FireRed volcanic dark theme, header `.port-switch` selector linking `Emerald` (`https://hctrrb.github.io/pokeemerald-vita-3ds/`) and `FireRed` (`https://hctrrb.github.io/pokefirered-vita/`), 960x544 capture slots and VPK builder UI |
+| `web/js/i18n.js` | English and Spanish UI strings kept in strict key parity (`builder/tests/test_web.py`), plus optional `?lang=` query parameter override for cross-port navigation |
 | `web/js/rom-check.js` | Client-side ROM validation (size, header code, SHA-1 for `BPRE` / `BPRS`) and manual payload `readPayloadManifest` inspection |
-| `web/js/app.js` | Syncs the live GitHub Release badge (`#release-panel`), fetches `./web-manifest.json` and `./FireRedVita-WebPayload.zip` (with manual ZIP fallback), drives worker progress and triggers VPK download |
+| `web/js/app.js` | Syncs the live GitHub Release badge (`#release-panel`), updates cross-port header links with `?lang=` (`refreshPortLinks`), fetches `./web-manifest.json` and `./FireRedVita-WebPayload.zip` (with manual ZIP fallback), drives worker progress and triggers VPK download |
 | `web/js/builder-worker.js` | Dedicated Web Worker: loads Pyodide + `lzma`, verifies every payload entry against `web-manifest.json`, prefetches pinned HGSS follower sprites over HTTPS with SHA-256 checks, and runs `pokefirered_vita_builder.web.run_web_build` |
 | `builder/pokefirered_vita_builder/` | Pure-Python builder (`web.py`, `build.py`, `recipe.py`, `precompiled.py`, `pak.py`, `ui_atlas.py`, `vtree.py`, `followers.py`, `webmanifest.py`, `rom.py`) |
 | `tools/vita_pak/serve_web.py` | Local development server exposing `web/` alongside `dist/web-manifest.json` and `dist/FireRedVita-WebPayload.zip` on one origin |

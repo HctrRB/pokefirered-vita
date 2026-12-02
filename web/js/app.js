@@ -662,10 +662,22 @@ function bindNavDrawerEvents() {
     }
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 900 && !els.mobileDrawer.hidden) {
+    if (window.innerWidth > 1140 && !els.mobileDrawer.hidden) {
       setMobileDrawerOpen(false);
     }
   });
+}
+
+function refreshPortLinks() {
+  for (const link of document.querySelectorAll("[data-port-url]")) {
+    const baseUrl = link.getAttribute("data-port-url");
+    if (!baseUrl) {
+      continue;
+    }
+    const url = new URL(baseUrl);
+    url.searchParams.set("lang", state.lang);
+    link.setAttribute("href", url.toString());
+  }
 }
 
 function bindEvents() {
@@ -674,6 +686,7 @@ function bindEvents() {
       const targetLang = btn.getAttribute("data-lang-btn") || "en";
       applyLanguage(targetLang, (nextLang) => {
         state.lang = nextLang;
+        refreshPortLinks();
         refreshReleasePanel();
         refreshPayloadBar();
         refreshRomBadge();
@@ -747,6 +760,7 @@ function bindEvents() {
 
 function init() {
   state.lang = applyLanguage(detectInitialLang());
+  refreshPortLinks();
   bindEvents();
   refreshHeroShowcase();
   refreshReleasePanel();

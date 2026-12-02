@@ -18,12 +18,27 @@
 <body>
   <header class="site-nav">
     <div class="container nav-inner">
-      <a class="brand-link" href="#top" aria-label="Pokémon FireRed Vita">
-        <picture>
-          <source data-logo-source="compact-webp" srcset="assets/web/logos/logo-compact-en.webp" type="image/webp">
-          <img class="brand-logo-compact" data-logo-img="compact" src="assets/web/logos/logo-compact-en.png" width="415" height="220" alt="FIRERED VITA compact logo">
-        </picture>
-      </a>
+      <div class="nav-brand-group">
+        <a class="brand-link" href="#top" aria-label="Pokémon FireRed Vita">
+          <picture>
+            <source data-logo-source="compact-webp" srcset="assets/web/logos/logo-compact-en.webp" type="image/webp">
+            <img class="brand-logo-compact" data-logo-img="compact" src="assets/web/logos/logo-compact-en.png" width="415" height="220" alt="FIRERED VITA compact logo">
+          </picture>
+        </a>
+
+        <nav class="port-switch" data-i18n-aria="port_switch_aria" aria-label="Switch PS Vita port">
+          <span class="port-switch-label" data-i18n="port_switch_label">Ports</span>
+          <a class="port-option" data-port-id="emerald" data-port-url="https://hctrrb.github.io/pokeemerald-vita-3ds/" href="https://hctrrb.github.io/pokeemerald-vita-3ds/">
+            <span class="port-dot port-dot-emerald" aria-hidden="true"></span>
+            <span data-i18n="port_emerald">Emerald</span>
+            <span class="port-ext" aria-hidden="true">↗</span>
+          </a>
+          <a class="port-option is-active" data-port-id="firered" href="#top" aria-current="page">
+            <span class="port-dot port-dot-firered" aria-hidden="true"></span>
+            <span data-i18n="port_firered">FireRed</span>
+          </a>
+        </nav>
+      </div>
 
       <nav class="primary-nav" aria-label="Primary">
         <ul class="nav-links">

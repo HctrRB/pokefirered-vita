@@ -18,6 +18,10 @@ export const DICTIONARY = Object.freeze({
     nav_cta: "Build VPK",
     nav_menu_open: "Open navigation menu",
     nav_menu_close: "Close navigation menu",
+    port_switch_aria: "Switch between PS Vita ports",
+    port_switch_label: "Ports",
+    port_emerald: "Emerald",
+    port_firered: "FireRed",
     logo_compact_alt: "FIRERED VITA compact logo",
     logo_hero_alt: "POKÉMON FIRERED VITA full logo",
     hero_badge_vita: "PS VITA HOMEBREW · 960×544",
@@ -189,6 +193,10 @@ export const DICTIONARY = Object.freeze({
     nav_cta: "Generar VPK",
     nav_menu_open: "Abrir menú de navegación",
     nav_menu_close: "Cerrar menú de navegación",
+    port_switch_aria: "Cambiar entre ports de PS Vita",
+    port_switch_label: "Ports",
+    port_emerald: "Esmeralda",
+    port_firered: "Rojo Fuego",
     logo_compact_alt: "Logo compacto ROJO FUEGO VITA en español",
     logo_hero_alt: "Logo completo POKÉMON ROJO FUEGO VITA en español",
     hero_badge_vita: "PS VITA HOMEBREW · 960×544",
@@ -354,6 +362,10 @@ export const DICTIONARY = Object.freeze({
 
 export function detectInitialLang() {
   try {
+    const queryLang = new URLSearchParams(window.location.search).get("lang");
+    if (queryLang && SUPPORTED_LANGS.includes(queryLang)) {
+      return queryLang;
+    }
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved && SUPPORTED_LANGS.includes(saved)) {
       return saved;
